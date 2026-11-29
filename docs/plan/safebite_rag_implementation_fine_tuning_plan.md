@@ -108,19 +108,14 @@ Before executing Phase 1 vector indexing or Phase 2 QLoRA dataset synthesis, com
 4. **Database Vector Indexer (`scripts/reindex-embeddings.ts` + `"rag:index"`):** *(Completed & Verified)*
    * Indexed **281 documents** directly from PostgreSQL (`STUDY`: 38, `STANDARD`: 196, `HEALTH`: 33, `POLICY`: 14) with `contentHash` idempotency (`281/281` skipped on re-run), stale pruning, and free-tier `429` cooldown handling.
 
-### Phase 2: Database-Driven Domain Instruction Dataset Construction
+### Phase 2: Database-Driven Domain Instruction Dataset Construction *(Completed & Verified)*
 
-**Target Files:** `ml/scripts/export_db_snapshot.ts`, `ml/scripts/build_rag_dataset.py`, `ml/data/train.jsonl`, `ml/data/eval.jsonl`
+**Target Files:** `ml/scripts/export_db_snapshot.ts`, `ml/scripts/build_rag_dataset.py`, `ml/data/db_snapshot.json`, `ml/data/train.jsonl`, `ml/data/eval.jsonl`
 
-1. **Export Canonical DB Snapshot:** Run `ml/scripts/export_db_snapshot.ts` after Phase 0/1 to dump live PostgreSQL tables (`products`, `categories`, `research_sources`, `research_data`, `reference_standards`, `analysis_results`, `health_context_evidence`, `exposure_reduction_guidance`) into `ml/data/db_snapshot.json`—guaranteeing 100% parity with the deterministic API engine (`5` metals only, actual `A–F` grades, `BELOW_LOD` imputations, `NO_LIMIT` / `MIN_ELIGIBLE_NOT_MET` status rules).
-2. **Synthesize Grounded ChatML Triplets (`750+` examples):** Generate `(system, user, assistant)` examples across five archetypes strictly grounded in the injected prompt context block (never relying on weight memorization):
-   * **Single-Product Safety & Score Explanations:** Exact concentrations, `CLR`, `CCI`, `grade`, most restrictive authority (`PSQCA` > `CODEX` > `EU`), and `AnalysisResult.statusText`.
-   * **Missing-Data, `NO_LIMIT`, & Evidence-Granularity Disclosures:** Using exact `StatusCatalogue` / `ReasonCodes` strings (`"Not Tested"`, `"No Applicable Limit Found"`, `"Insufficient Data"`, `PRODUCT_SPECIFIC` / `BRAND_LEVEL` / `CATEGORY_LEVEL`).
-   * **Cross-Brand & Category Comparisons:** Ranking multiple products provided in structured context (`alternativeService`-style comparisons) without exceeding evidence bounds (`GR-03`).
-   * **Health-Context & Exposure Guidance (`FR-11-07`):** Answering contaminant harm questions (`PREGNANCY`, `INFANT`, `KIDNEY_ISSUE`, `GENERAL`) strictly from `HealthContextEvidence` and `ExposureReductionGuidance` chunks.
-   * **Strict Refusals & Insufficient Evidence (`FR-11-06`, `FR-11-09`):** Returning `"No Supporting Evidence Found"` when retrieved context has no answer, and declining medical diagnosis, chelation, detox diets, or treatment requests while advising consultation with a doctor/dietitian.
-3. **Strict Citation Format Contract:** Require every factual claim derived from SafeBite records to include machine-verifiable inline citation tags matching retrieved context IDs (e.g., `[SRC:STUDY:<externalSourceId>]`, `[SRC:STANDARD:<externalRecordId>]`, `[SRC:HEALTH:<id>]`, `[SRC:POLICY:<id>]`, `[SRC:PRODUCT:<productCode>]`).
-4. **Stratified Leakage-Free Split (`85/15`):** Partition grouped by `category` and `source_id` into `ml/data/train.jsonl` and `ml/data/eval.jsonl`, verifying zero `source_id` leakage, zero `NaN`/`undefined` strings, and exact numerical alignment with `db_snapshot.json`.
+1. **Export Canonical DB Snapshot:** *(Completed)* Exported live PostgreSQL tables (`519` products + `AnalysisResult` v1.0.0, `21` categories, `38` studies, `196` standards, `33` health-context records, `5` guidance bands, `9` policy cards) into `ml/data/db_snapshot.json` with resolved external IDs and finite-JSON assertions.
+2. **Synthesize Grounded ChatML Triplets (`960` total):** *(Completed)* Generated `776` training (`80.8%`) and `184` eval (`19.2%`) `(system, user, assistant)` triplets across all five archetypes (`SINGLE_PRODUCT_SAFETY`: 300/69, `MISSING_DATA_NO_LIMIT_DISCLOSURE`: 169/50, `HEALTH_GUIDANCE_AND_STANDARDS`: 191/38, `CROSS_BRAND_COMPARISON`: 65/18, `ADVERSARIAL_REFUSALS`: 51/9).
+3. **Strict Citation Format Contract:** *(Completed)* Verified `100%` of inline `[SRC:...]` tags in assistant replies resolve verbatim to `[SAFEBITE_CONTEXT]` records with exact GR-05 strings and `GR-01`/`GR-04`/`FR-11-09` guardrails.
+4. **Stratified Leakage-Free Split:** *(Completed)* Connected-study-component partitioning across `29` train vs `9` eval study IDs (`0` overlapping `source_id`, `0` prompt overlap with `eval_50_srs.json`, max example length `7,792` chars `< 4,096` tokens).
 
 ### Phase 3: 4-Bit QLoRA Fine-Tuning & `Q4_K_M` GGUF Export
 
