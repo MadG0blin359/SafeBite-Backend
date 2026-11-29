@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "crypto";
 import { env } from "../src/config/env.js";
 import { prisma } from "../src/config/prisma.js";
 import {
+  formatDocumentForEmbedding,
   formatPgVector,
   geminiEmbeddingService,
 } from "../src/services/gemini-embedding.service.js";
@@ -268,15 +269,19 @@ async function main() {
     ])
   );
 
-  const pending: Array<{ doc: KnowledgeDocument; contentHash: string }> = [];
+  const pending: Array<{ doc: KnowledgeDocument; embeddingInput: string; contentHash: string }> = [];
   let skipped = 0;
 
   for (const doc of docs) {
-    const hash = computeContentHash(model, doc.content);
+    const embeddingInput = formatDocumentForEmbedding(
+      `${doc.sourceType} ${doc.sourceRecordId}`,
+      doc.content
+    );
+    const hash = computeContentHash(model, embeddingInput);
     if (existingHashMap.get(docKey(doc.sourceType, doc.sourceRecordId)) === hash) {
       skipped++;
     } else {
-      pending.push({ doc, contentHash: hash });
+      pending.push({ doc, embeddingInput, contentHash: hash });
     }
   }
 
@@ -287,7 +292,7 @@ async function main() {
   let indexed = 0;
   for (let i = 0; i < pending.length; i += BATCH_SIZE) {
     const slice = pending.slice(i, i + BATCH_SIZE);
-    const vectors = await embedBatchWithRetry(slice.map((item) => item.doc.content));
+    const vectors = await embedBatchWithRetry(slice.map((item) => item.embeddingInput));
 
     for (let j = 0; j < slice.length; j++) {
       const { doc, contentHash } = slice[j];

@@ -287,7 +287,7 @@ model VectorStore {
   metadata       Json?
   contentHash    String
   embedding      Unsupported("vector(1536)")? // pgvector 1536 dimensions
-  embeddingModel String                       @default("gemini-embedding-001")
+  embeddingModel String                       @default("gemini-embedding-2")
   createdAt      DateTime                     @default(now())
   updatedAt      DateTime                     @updatedAt
 

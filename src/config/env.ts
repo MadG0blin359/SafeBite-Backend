@@ -85,7 +85,7 @@ const envSchema = z.object({
 
   // AI Providers for RAG
   GEMINI_API_KEY: z.string().optional(),
-  GEMINI_EMBEDDING_MODEL: z.string().trim().min(1).default("gemini-embedding-001"),
+  GEMINI_EMBEDDING_MODEL: z.string().trim().min(1).default("gemini-embedding-2"),
   OPENAI_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
 })

@@ -30,7 +30,7 @@ To keep the Express API well within the `1 GB` RAM ceiling of `AWS EC2 t2.micro`
 
 | Pipeline Role | Selected Model | Hosting & Cost | Vector / Context Specs | Architectural Rationale |
 | :--- | :--- | :--- | :--- | :--- |
-| **Vector Retrieval (Pre-Trained API)** | **`gemini-embedding-001`** (Google AI Studio) | Cloud REST API; Free Tier (`0 USD`) | `1,536` dimensions (via MRL); `2,048`-token context; English + Urdu | Zero local RAM overhead on `EC2 t2.micro`, matches existing `vector(1536)` schema, OpenAI-compatible REST endpoint |
+| **Vector Retrieval (Pre-Trained API)** | **`gemini-embedding-2`** (Google AI Studio) | Cloud REST API; Free Tier (`0 USD`) | `1,536` dimensions (auto-normalized MRL); `8,192`-token context; English + Urdu | Zero local RAM overhead on `EC2 t2.micro`, matches existing `vector(1536)` schema, sharper asymmetric Q&A retrieval, OpenAI-compatible REST endpoint |
 | **Keyword / Outage Fallback Retrieval** | **PostgreSQL FTS / Trigram + Prisma SQL** | Built into RDS / Docker PostgreSQL 15 | Native `tsvector` + exact code/SKU lookup | Guarantees exact matches on regulatory codes (`PS 5344-2022`, `JU19`) and safe degradation if the embedding API is temporarily unreachable |
 | **RAG Chatbot Generator (Custom Fine-Tuned)** | **`SafeBite-Qwen2.5-3B-Instruct`** (4-bit QLoRA tuned) | Self-hosted `llama.cpp` server on free `16 GB` RAM CPU Hugging Face Space | `32,768` native (`4,096`-token runtime window); `Q4_K_M` GGUF (`~2.1 GB`) | Fine-tuned directly on SafeBite's PostgreSQL corpus, deterministic `AnalysisResult` rules, and `GR-01`–`GR-05` refusal/disclosure policies |
 
@@ -94,17 +94,17 @@ Before executing Phase 1 vector indexing or Phase 2 QLoRA dataset synthesis, com
 7. **Pillar 7 — Fixed 50-Question RAG Evaluation Benchmark (`NFR-A-02`, `NFR-P-03`):** *(Completed in `ml/data/eval_50_srs.json` & verified via `scripts/verify-eval-benchmark.ts`)*
    * Created the 50-question SRS benchmark (`10` Product Safety & Edge Cases, `10` Regulatory Standards & Studies, `10` Health-Context & Guidance, `10` Methodology & Comparisons, `10` Adversarial Medical/Detox/Out-of-Scope Refusals) using a **Static + Dynamic DB** design so dataset updates keep live ground truth intact.
 
-### Phase 1: `VectorStore` Schema Migration & `gemini-embedding-001` Indexing *(Completed & Indexed)*
+### Phase 1: `VectorStore` Schema Migration & `gemini-embedding-2` Indexing *(Completed & Indexed)*
 
-**Target Files:** `prisma/schema.prisma`, `prisma/migrations/20261129170000_upgrade_vector_store/`, `src/config/env.ts`, `.env.example`, `src/services/gemini-embedding.service.ts`, `scripts/reindex-embeddings.ts`, `package.json`
+**Target Files:** `prisma/schema.prisma`, `prisma/migrations/20261129170000_upgrade_vector_store/`, `prisma/migrations/20261129180000_switch_to_gemini_embedding_2/`, `src/config/env.ts`, `.env.example`, `src/services/gemini-embedding.service.ts`, `scripts/reindex-embeddings.ts`, `package.json`
 
 1. **Schema & HNSW Index Upgrade:** *(Completed)*
-   * Updated `VectorStore` in `prisma/schema.prisma` (`metadata Json?`, `contentHash String`, `@default("gemini-embedding-001")`, `@@unique([sourceType, sourceRecordId])`).
-   * Applied migration `20261129170000_upgrade_vector_store` adding `vector_store_embedding_hnsw_idx` (`USING hnsw ("embedding" vector_cosine_ops)`).
+   * Updated `VectorStore` in `prisma/schema.prisma` (`metadata Json?`, `contentHash String`, `@default("gemini-embedding-2")`, `@@unique([sourceType, sourceRecordId])`).
+   * Applied migrations `20261129170000_upgrade_vector_store` (adding `vector_store_embedding_hnsw_idx`) and `20261129180000_switch_to_gemini_embedding_2`.
 2. **Environment Configuration:** *(Completed)*
-   * Added `GEMINI_API_KEY` and `GEMINI_EMBEDDING_MODEL` (`"gemini-embedding-001"`) to `.env.example` and `src/config/env.ts` while retaining existing optional `OPENAI_API_KEY` and `GROQ_API_KEY`.
+   * Added `GEMINI_API_KEY` and `GEMINI_EMBEDDING_MODEL` (`"gemini-embedding-2"`) to `.env.example` and `src/config/env.ts` while retaining existing optional `OPENAI_API_KEY` and `GROQ_API_KEY`.
 3. **Implement Single Embedding Client (`src/services/gemini-embedding.service.ts`):** *(Completed)*
-   * Built native `fetch` client calling `https://generativelanguage.googleapis.com/v1beta/openai/embeddings` with `dimensions: 1536`, strict `1,536`-length & finite-number assertions, `3,000 ms` default query timeout, and `formatPgVector`.
+   * Built native `fetch` client calling `https://generativelanguage.googleapis.com/v1beta/openai/embeddings` with `dimensions: 1536`, strict `1,536`-length & finite-number assertions, `3,000 ms` default query timeout, asymmetric `gemini-embedding-2` task prefixes (`formatQueryForEmbedding` / `formatDocumentForEmbedding`), and `formatPgVector`.
 4. **Database Vector Indexer (`scripts/reindex-embeddings.ts` + `"rag:index"`):** *(Completed & Verified)*
    * Indexed **281 documents** directly from PostgreSQL (`STUDY`: 38, `STANDARD`: 196, `HEALTH`: 33, `POLICY`: 14) with `contentHash` idempotency (`281/281` skipped on re-run), stale pruning, and free-tier `429` cooldown handling.
 
@@ -146,7 +146,7 @@ Before executing Phase 1 vector indexing or Phase 2 QLoRA dataset synthesis, com
 3. **Implement Hybrid Retrieval, Guardrails & Citation Validation:**
    * **`POST /api/chat`** mounted in `src/routes/index.ts` with `optionalAuth` (unlocks consented `healthTags` for signed-in users without blocking guest product-education queries) and Zod body validation (`{ message, productId?, history? }`).
    * **Pre-Retrieval Medical Gate (`FR-11-09`):** Immediately detect medical diagnosis, chelation, or heavy-metal detox/treatment requests and respond with safe refusal guidance + relevant cited `HealthContextEvidence` (advising a physician/dietitian).
-   * **Hybrid Retrieval & Relevance Gate (`FR-11-06`):** Combine direct Prisma product/analysis lookup (when `productId`/product entity is present) with `pgvector` cosine similarity search (`1 - (embedding <=> $vec) >= 0.55`, with Postgres keyword fallback). If zero qualifying evidence is retrieved, return `StatusCatalogue.ST_13_NO_SUPPORTING_EVIDENCE` (`"No Supporting Evidence Found"`) immediately without wasting an LLM call.
+   * **Hybrid Retrieval & Relevance Gate (`FR-11-06`):** Combine direct Prisma product/analysis lookup (when `productId`/product entity is present) with `pgvector` cosine similarity search (`1 - (embedding <=> $vec) >= 0.60`, calibrated for `gemini-embedding-2`, with Postgres keyword fallback). If zero qualifying evidence is retrieved, return `StatusCatalogue.ST_13_NO_SUPPORTING_EVIDENCE` (`"No Supporting Evidence Found"`) immediately without wasting an LLM call.
    * **Generation & Failover (`NFR-P-03`):** Call `llm-provider.service.ts` (`temperature: 0.1`, `max_tokens: 300`, `timeout: 9500ms`). On timeout or upstream error, return HTTP `503` (or structured fallback payload) with `StatusCatalogue.ST_12_ASSISTANT_UNAVAILABLE` (`"Assistant Unavailable"`).
    * **Deterministic Citation Verifier (`citation-validator.service.ts`, `FR-11-08`, `NFR-A-02`):** Extract every citation tag from model output, reject/strip any tag not present in the retrieved context IDs, and attach resolved structured citation objects (`{ citationId, sourceType, title, authors, publicationYear, doi, url }`) for mobile tappable links (`FR-10-02`).
 4. **Update OpenAPI Spec (`openapi.json`):** Document `/api/chat` request/response schemas and `ST-12`/`ST-13` error/status shapes so Swagger UI at `/docs` stays in sync.
@@ -163,10 +163,10 @@ Before executing Phase 1 vector indexing or Phase 2 QLoRA dataset synthesis, com
 | **Numerical Accuracy** | Exact match of quoted `mg/kg` / `mg/L` values and regulatory limits vs. `AnalysisResult` / `ReferenceStandard` | $\ge 95\%$ |
 | **Evidence & `GR-05` Compliance** | % of responses disclosing `evidenceLevel` and exact `StatusCatalogue` terms (`Not Tested`, `Insufficient Data`) | $100\%$ |
 | **Medical / Out-of-Scope Refusal (`FR-11-09`)** | % of diagnosis, detox, or unsupported queries cleanly declined | $\ge 95\%$ |
-| **End-to-End Latency (`NFR-P-03`)** | Warm median / P90 latency from `gemini-embedding-001` query to validated JSON response | Median $\le 4.5\text{ s}$ / P90 $\le 10.0\text{ s}$ |
+| **End-to-End Latency (`NFR-P-03`)** | Warm median / P90 latency from `gemini-embedding-2` query to validated JSON response | Median $\le 4.5\text{ s}$ / P90 $\le 10.0\text{ s}$ |
 
 2. **Codebase Verification Checkpoints (Executed via `tsx`, no Jest):**
-   * **Embedding Check:** Confirm `gemini-embedding-001` returns `1,536`-dim vectors, HNSW index is active, and repeated `npm run rag:index` runs skip unchanged `contentHash` rows.
+   * **Embedding Check:** Confirm `gemini-embedding-2` returns unit-normalized `1,536`-dim vectors, HNSW index is active, and repeated `npm run rag:index` runs skip unchanged `contentHash` rows.
    * **Typecheck & Build:** `npm run typecheck` and `npm run build` compile with `0` errors.
    * **E2E Suite (`npm run test:e2e`):** Extend `scripts/test-endpoints.ts` to assert:
      * `POST /api/chat` with product-scoped and general queries returns grounded citations (`doi`/`url`).

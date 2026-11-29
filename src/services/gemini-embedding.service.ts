@@ -25,6 +25,30 @@ export function formatPgVector(vector: number[]): string {
   return `[${vector.join(",")}]`;
 }
 
+function usesAsymmetricTaskPrefix(model: string = env.GEMINI_EMBEDDING_MODEL): boolean {
+  return model.startsWith("gemini-embedding-2");
+}
+
+/**
+ * Applies Google's recommended asymmetric document prefix for `gemini-embedding-2`
+ * while keeping stored DB content free of prompt scaffolding.
+ */
+export function formatDocumentForEmbedding(title: string | null | undefined, content: string): string {
+  const cleanText = content.trim();
+  if (!usesAsymmetricTaskPrefix()) return cleanText;
+  const cleanTitle = title?.trim() || "none";
+  return `title: ${cleanTitle} | text: ${cleanText}`;
+}
+
+/**
+ * Applies Google's recommended asymmetric search query prefix for `gemini-embedding-2`.
+ */
+export function formatQueryForEmbedding(query: string): string {
+  const cleanQuery = query.trim();
+  if (!usesAsymmetricTaskPrefix()) return cleanQuery;
+  return `task: search result | query: ${cleanQuery}`;
+}
+
 function assertValidVector(vector: unknown): asserts vector is number[] {
   if (!Array.isArray(vector) || vector.length !== EMBEDDING_DIMENSIONS) {
     const actual = Array.isArray(vector) ? vector.length : typeof vector;
@@ -41,7 +65,7 @@ function assertValidVector(vector: unknown): asserts vector is number[] {
 
 /**
  * Generates dense embeddings using Google AI Studio's OpenAI-compatible endpoint
- * for `gemini-embedding-001` truncated to 1,536 dimensions via Matryoshka Representation Learning.
+ * for `gemini-embedding-2` truncated and auto-normalized to 1,536 MRL dimensions.
  */
 class GeminiEmbeddingService {
   async embedBatch(
@@ -87,6 +111,24 @@ class GeminiEmbeddingService {
       assertValidVector(item.embedding);
       return item.embedding;
     });
+  }
+
+  async embedDocuments(
+    docs: Array<{ title?: string | null; text: string }>,
+    timeoutMs: number = DEFAULT_QUERY_TIMEOUT_MS
+  ): Promise<number[][]> {
+    return this.embedBatch(
+      docs.map((d) => formatDocumentForEmbedding(d.title, d.text)),
+      timeoutMs
+    );
+  }
+
+  async embedQuery(
+    query: string,
+    timeoutMs: number = DEFAULT_QUERY_TIMEOUT_MS
+  ): Promise<number[]> {
+    const [vector] = await this.embedBatch([formatQueryForEmbedding(query)], timeoutMs);
+    return vector;
   }
 
   async embedText(
