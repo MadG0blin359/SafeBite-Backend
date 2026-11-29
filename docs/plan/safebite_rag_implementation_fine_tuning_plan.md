@@ -122,7 +122,7 @@ Before executing Phase 1 vector indexing or Phase 2 QLoRA dataset synthesis, com
 **Target Files:** `ml/notebooks/finetune_safebite_qwen3b.ipynb`, `ml/artifacts/safebite-qwen2.5-3b-q4_k_m.gguf` (gitignored binary target)
 
 1. **Base Model & LoRA Config (Google Colab T4 `16 GB`):** *(Configured in `ml/notebooks/finetune_safebite_qwen3b.ipynb`)* Load `unsloth/Qwen2.5-3B-Instruct` in 4-bit NF4 (`max_seq_length = 4096`), LoRA ($r = 16$, $\alpha = 16$, `lora_dropout = 0.05`) across `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`.
-2. **Training Hyperparameters:** `3` epochs, effective batch size `16` (`per_device_train_batch_size = 4`, `gradient_accumulation_steps = 4`), `adamw_8bit`, cosine LR $2 \times 10^{-4}$, warmup ratio `0.05`, and response-only loss masking (`train_on_responses_only` with runtime mask assertion) so loss optimizes only the cited assistant responses.
+2. **Training Hyperparameters:** `3` epochs, effective batch size `16` (`per_device_train_batch_size = 2`, `gradient_accumulation_steps = 8` for safe T4 logits memory), `adamw_8bit`, cosine LR $2 \times 10^{-4}$, warmup ratio `0.05`, and response-only loss masking (`train_on_responses_only` with train+eval mask assertions) so loss optimizes only the cited assistant responses.
 3. **Export Quantized GGUF:** Merge LoRA weights and export strictly to `Q4_K_M` GGUF (`ml/artifacts/safebite-qwen2.5-3b-q4_k_m.gguf`, `~2.1 GB`, retaining `32K` positional embeddings), with optional upload to Hugging Face Hub (`HF_REPO_ID`).
 
 ### Phase 4: Self-Hosted Inference Server & Express Backend Wiring
