@@ -142,14 +142,6 @@ class GeminiEmbeddingService {
     const [vector] = await this.embedBatch([formatQueryForEmbedding(query)], timeoutMs);
     return vector;
   }
-
-  async embedText(
-    text: string,
-    timeoutMs: number = DEFAULT_QUERY_TIMEOUT_MS
-  ): Promise<number[]> {
-    const [vector] = await this.embedBatch([text], timeoutMs);
-    return vector;
-  }
 }
 
 export const geminiEmbeddingService = new GeminiEmbeddingService();
