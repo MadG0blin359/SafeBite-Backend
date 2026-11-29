@@ -253,31 +253,36 @@ Defined in [prisma/schema.prisma](prisma/schema.prisma) across 14 models:
 
 ```text
 SafeBite-Backend/
-├── analysis/               # Dataset coverage, barcode, standards gap & logo reports
-├── plan/                   # RAG & model implementation plan
+├── docs/
+│   ├── analysis/           # Dataset coverage, barcode, standards gap & logo reports
+│   ├── plan/               # RAG & model implementation plan & architecture
+│   ├── srs/                # Software Requirements Specification v4.1 & figures
+│   └── DEVELOPMENT_GUIDE.md
+├── ml/
+│   └── data/               # 50-question SRS RAG evaluation benchmark
 ├── prisma/
-│   ├── data/               # Cleaned product/barcode workbooks & PSQCA standards Excel
-│   ├── mappings/           # Category, barcode recovery, display & PSQCA mappings
+│   ├── data/               # Cleaned product/barcode workbooks, PSQCA Excel & RAG docs
+│   ├── mappings/           # Category, barcode, display, PSQCA, source & health mappings
 │   ├── migrations/         # Versioned Prisma SQL migrations
 │   ├── schema.prisma       # PostgreSQL + pgvector Prisma schema
 │   ├── seed.ts             # Master seed orchestrator
-│   ├── seed-products.ts    # Products, barcodes, measurements & analyses seeder
+│   ├── seed-products.ts    # Products, barcodes, sources, measurements & analyses seeder
 │   └── seed-standards.ts   # Categories & PSQCA standards seeder
 ├── scripts/
-│   ├── get_breakdown_stats.ts
-│   └── test-endpoints.ts   # E2E API regression test suite
+│   ├── reindex-embeddings.ts    # Idempotent gemini-embedding-2 pgvector indexer (`npm run rag:index`)
+│   ├── test-endpoints.ts        # E2E API regression test suite (`npm run test:e2e`)
+│   └── verify-eval-benchmark.ts # Benchmark DB anchor verifier
 ├── src/
 │   ├── config/             # Env validation (Zod) & Prisma singleton
 │   ├── constants/          # Status catalogue, reason codes & contaminant registry
 │   ├── controllers/        # Route handlers
 │   ├── middlewares/        # Auth, Zod validation, rate limiting, error handler
 │   ├── routes/             # Express 5 route modules
-│   ├── services/           # CLR, scoring, safety engine, standards resolver, auth, S3, email
+│   ├── services/           # CLR, scoring, safety engine, standards resolver, embeddings, auth, S3, email
 │   ├── utils/              # Logger, AppError, barcode & Swagger helpers
 │   └── validators/         # Zod request schemas
 ├── docker-compose.yml      # Local pgvector PostgreSQL 15 service
-├── openapi.json            # OpenAPI 3.0 specification
-└── SafeBite_SRS_V4_1.md    # Software Requirements Specification v4.1
+└── openapi.json            # OpenAPI 3.0 specification
 ```
 
 ---
@@ -285,12 +290,13 @@ SafeBite-Backend/
 ## 🗓 Roadmap & Implementation Status
 
 - [x] Express 5 + TypeScript + Prisma + PostgreSQL 15 (`pgvector`) backend foundation
-- [x] 14-model Prisma schema & migrations (including `ProductType` & `isConsumerFacing`)
-- [x] Cleaned dataset ingestion: 519 products, 848 GS1-validated barcodes, 1,693 measurements, 38 sources, 192 regulatory limits
+- [x] Normalized Prisma schema & migrations (`ProductType` = `PACKAGED`, `INFORMAL`, `LOOSE`, `RESEARCH`)
+- [x] Cleaned dataset ingestion: 519 products, 848 GS1-validated barcodes, 1,693 measurements, 38 enriched sources, 196 regulatory limits (`PSQCA`, `CODEX`, `EU`)
 - [x] Deterministic safety engine (`CLR`, `CCI`, `A–F` grades, `BELOW_LOD` handling, `PSQCA → Codex → EU` resolution)
 - [x] Full REST API: auth + email OTP, products, barcodes, categories, safety, alternatives, standards, user history/favorites/watchlist/health-profile, and AWS S3 storage
 - [x] Swagger UI (`/docs`), OpenAPI spec (`/openapi.json`), and E2E API regression suite (`npm run test:e2e`)
-- [ ] RAG embedding pipeline (`VectorStore` ingestion from the 38 research PDFs) and `POST /api/chat` assistant endpoint
+- [x] `VectorStore` HNSW cosine upgrade & `gemini-embedding-2` indexing (`281` knowledge vectors indexed via `npm run rag:index`)
+- [ ] Phase 2–5 RAG training dataset export, fine-tuning, `POST /api/chat` assistant endpoint, and benchmark evaluation
 - [ ] Production AWS deployment (EC2 + RDS + Nginx + PM2) and CI/CD pipeline
 
 ---
