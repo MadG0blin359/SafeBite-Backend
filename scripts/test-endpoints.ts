@@ -71,7 +71,7 @@ async function runTests() {
       if (!json.success || json.data.length !== 10 || json.meta.total !== 302) {
         throw new Error(`Expected 10 items, 302 consumer-facing total; got ${json.data?.length}, ${json.meta?.total}`);
       }
-      if (!json.data.every((p: any) => p.isConsumerFacing === true)) {
+      if (!json.data.every((p: any) => p.productType !== "RESEARCH")) {
         throw new Error("Non-consumer benchmark leaked into default /api/products");
       }
     });
@@ -85,12 +85,12 @@ async function runTests() {
       }
     });
 
-    await test("GET /api/products?productType=INFORMAL_WRAPPED returns 27 school candies", async () => {
-      const res = await fetch(`${baseUrl}/api/products?productType=INFORMAL_WRAPPED&limit=50`);
+    await test("GET /api/products?productType=INFORMAL returns 27 school candies", async () => {
+      const res = await fetch(`${baseUrl}/api/products?productType=INFORMAL&limit=50`);
       if (res.status !== 200) throw new Error(`Status ${res.status}`);
       const json = await res.json();
       if (!json.success || json.meta.total !== 27) {
-        throw new Error(`Expected 27 INFORMAL_WRAPPED items; got ${json.meta?.total}`);
+        throw new Error(`Expected 27 INFORMAL items; got ${json.meta?.total}`);
       }
     });
 

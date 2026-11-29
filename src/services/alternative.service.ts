@@ -1,3 +1,4 @@
+import { ProductType } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import {
   ACTIVE_RULE_VERSION,
@@ -66,7 +67,7 @@ export const alternativeService = {
       where: {
         categoryId: product.categoryId,
         id: { not: productId },
-        isConsumerFacing: true,
+        productType: { not: ProductType.RESEARCH },
         analysisResults: {
           some: {
             ruleVersion: ACTIVE_RULE_VERSION,

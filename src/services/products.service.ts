@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, ProductType } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/app-error.js";
 import { ACTIVE_RULE_VERSION } from "../constants/status.constants.js";
@@ -53,7 +53,6 @@ function formatProductDetail(product: any, matchedBarcode?: string) {
     packageSize: product.packageSize,
     matrix: product.matrix,
     productType: product.productType,
-    isConsumerFacing: product.isConsumerFacing,
     imageUrl: product.imageUrl,
     category: product.category,
     ...(matchedBarcode ? { matchedBarcode } : {}),
@@ -104,7 +103,7 @@ export const productsService = {
     if (productType) {
       andConditions.push({ productType });
     } else if (!includeBenchmarks) {
-      andConditions.push({ isConsumerFacing: true });
+      andConditions.push({ productType: { not: ProductType.RESEARCH } });
     }
 
     if (categoryId) {
@@ -197,7 +196,6 @@ export const productsService = {
         packageSize: product.packageSize,
         matrix: product.matrix,
         productType: product.productType,
-        isConsumerFacing: product.isConsumerFacing,
         imageUrl: product.imageUrl,
         category: product.category,
         primaryBarcode: product.barcode,
@@ -279,7 +277,7 @@ export const productsService = {
       include: {
         _count: {
           select: {
-            products: { where: { isConsumerFacing: true } },
+            products: { where: { productType: { not: ProductType.RESEARCH } } },
             standards: true,
           },
         },
@@ -305,7 +303,7 @@ export const productsService = {
       include: {
         _count: {
           select: {
-            products: { where: { isConsumerFacing: true } },
+            products: { where: { productType: { not: ProductType.RESEARCH } } },
             standards: true,
           },
         },

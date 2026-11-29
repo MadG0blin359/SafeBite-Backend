@@ -80,39 +80,37 @@ model Category {
 }
 
 enum ProductType {
-  COMMERCIAL_PACKAGED // Named commercial retail SKUs (barcoded or awaiting external GTIN)
-  INFORMAL_WRAPPED    // Individually named cottage-industry wrapped items (e.g., school-zone candies)
-  LOOSE_COMMODITY     // Consumer open-market / loose staples & floral/origin varieties
-  RESEARCH_BENCHMARK  // Blinded study codes, raw farm/slaughterhouse samples, pooled statistical aggregates
+  PACKAGED // Named commercial retail SKUs (barcoded or awaiting external GTIN)
+  INFORMAL // Individually named cottage-industry wrapped items (e.g., school-zone candies)
+  LOOSE    // Consumer open-market / loose staples & floral/origin varieties
+  RESEARCH // Blinded study codes, raw farm/slaughterhouse samples, pooled statistical aggregates
 }
 
 model Product {
-  id               String           @id @default(uuid())
-  productCode      String?          @unique // e.g. "S1", "CS3", "N2", "JU9" from research papers
-  barcode          String?          @unique // Primary EAN-13 or UPC-A
-  name             String
-  brand            String
-  categoryId       String
-  category         Category         @relation(fields: [categoryId], references: [id])
-  imageUrl         String?
-  packageSize      String?
-  matrix           String?          // Liquid, powder, solid, informal_wrapped, loose_bulk, etc.
-  productType      ProductType      @default(COMMERCIAL_PACKAGED)
-  isConsumerFacing Boolean          @default(true)
-  barcodes         ProductBarcode[]
-  researchData     ResearchData[]
-  analysisResults  AnalysisResult[]
-  favorites        Favorite[]
-  watchlist        Watchlist[]
-  scanHistory      ScanHistory[]
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  id              String           @id @default(uuid())
+  productCode     String?          @unique // e.g. "S1", "CS3", "N2", "JU9" from research papers
+  barcode         String?          @unique // Primary EAN-13 or UPC-A
+  name            String
+  brand           String
+  categoryId      String
+  category        Category         @relation(fields: [categoryId], references: [id])
+  imageUrl        String?
+  packageSize     String?
+  matrix          String?          // Liquid, powder, solid, informal_wrapped, loose_bulk, etc.
+  productType     ProductType      @default(PACKAGED)
+  barcodes        ProductBarcode[]
+  researchData    ResearchData[]
+  analysisResults AnalysisResult[]
+  favorites       Favorite[]
+  watchlist       Watchlist[]
+  scanHistory     ScanHistory[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   @@index([name])
   @@index([brand])
   @@index([categoryId])
   @@index([productType])
-  @@index([isConsumerFacing])
   @@map("products")
 }
 
@@ -156,6 +154,7 @@ model ResearchSource {
   location         String?        // e.g. Lahore, Faisalabad, Karachi
   sampleSize       Int?
   methodology      String?        // e.g. ICP-OES, AAS
+  summary          String?        // concise factual abstract for RAG STUDY vectors
   doi              String?
   url              String?
   researchData     ResearchData[]
@@ -283,13 +282,16 @@ model ExposureReductionGuidance {
 model VectorStore {
   id             String                       @id @default(uuid())
   sourceRecordId String
-  sourceType     String                       // "RESEARCH_SOURCE", "STANDARD", "HEALTH_CONTEXT"
+  sourceType     String                       // "STANDARD", "STUDY", "HEALTH", "POLICY"
   content        String
+  metadata       Json?
+  contentHash    String
   embedding      Unsupported("vector(1536)")? // pgvector 1536 dimensions
-  embeddingModel String                       @default("text-embedding-3-small")
+  embeddingModel String                       @default("gemini-embedding-001")
   createdAt      DateTime                     @default(now())
   updatedAt      DateTime                     @updatedAt
 
+  @@unique([sourceType, sourceRecordId])
   @@index([sourceType])
   @@map("vector_store")
 }

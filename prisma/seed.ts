@@ -1,6 +1,8 @@
 import { PrismaClient, ContaminantType, StandardAuthority, ReferenceRole } from "@prisma/client";
 import { ensureSafeBiteCategories, seedPsqcaStandards } from "./seed-standards.js";
 import { seedProducts } from "./seed-products.js";
+import { HEALTH_CONTEXT_EVIDENCE_SEED } from "./mappings/health-context-evidence.mapping.js";
+import { EXPOSURE_REDUCTION_GUIDANCE_SEED } from "./mappings/exposure-reduction-guidance.mapping.js";
 
 const prisma = new PrismaClient();
 
@@ -35,6 +37,8 @@ async function main() {
       unit: "mg/kg",
       basis: "dry_mass",
       referenceRole: ReferenceRole.INTERNATIONAL_FALLBACK,
+      notes:
+        "Codex CXS 193-1995 international fallback for cereal-based noodles on a dry-mass basis when no PSQCA Lead limit is defined (FR-04-01).",
       sourceUrl: "https://www.fao.org/fao-who-codexalimentarius/codex-texts/standards/en/",
     },
     {
@@ -49,6 +53,8 @@ async function main() {
       unit: "mg/kg",
       basis: "dry_mass",
       referenceRole: ReferenceRole.INTERNATIONAL_FALLBACK,
+      notes:
+        "Codex CXS 193-1995 international fallback cereal-derived Cadmium limit on a dry-mass basis applied in the absence of a PSQCA limit (FR-04-01).",
       sourceUrl: "https://www.fao.org/fao-who-codexalimentarius/codex-texts/standards/en/",
     },
     // Packaged Tea & Coffee (Codex CXS 193 & EU 2023/915 Fallbacks)
@@ -64,6 +70,8 @@ async function main() {
       unit: "mg/kg",
       basis: "dry_mass",
       referenceRole: ReferenceRole.INTERNATIONAL_FALLBACK,
+      notes:
+        "International fallback for dried tea leaves on a dry-mass basis when no PSQCA statutory Lead limit exists; not intended for liquid brewed infusions.",
       sourceUrl: "https://www.fao.org/fao-who-codexalimentarius/codex-texts/standards/en/",
     },
     {
@@ -78,6 +86,8 @@ async function main() {
       unit: "mg/kg",
       basis: "dry_mass",
       referenceRole: ReferenceRole.INTERNATIONAL_FALLBACK,
+      notes:
+        "EU 2023/915 Annex I §3.2 fallback for dried tea leaves and herbal infusions (dry-mass basis), used because neither PSQCA nor Codex defines a tea Cadmium ML.",
       sourceUrl: "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02023R0915-20260819",
     },
     // Snack Foods & Chips (Codex CXS 193 Fallbacks)
@@ -93,6 +103,8 @@ async function main() {
       unit: "mg/kg",
       basis: "mass",
       referenceRole: ReferenceRole.INTERNATIONAL_FALLBACK,
+      notes:
+        "Codex CXS 193-1995 root/tuber-derived international fallback for potato and savory snacks (as-sold mass basis) where no PSQCA Lead ML exists.",
       sourceUrl: "https://www.fao.org/fao-who-codexalimentarius/codex-texts/standards/en/",
     },
     {
@@ -107,6 +119,8 @@ async function main() {
       unit: "mg/kg",
       basis: "mass",
       referenceRole: ReferenceRole.INTERNATIONAL_FALLBACK,
+      notes:
+        "Codex CXS 193-1995 root/tuber Cadmium fallback (as-sold mass basis) applied to potato snacks and chips when no PSQCA limit exists.",
       sourceUrl: "https://www.fao.org/fao-who-codexalimentarius/codex-texts/standards/en/",
     },
     // Biscuits & Cookies (Codex Cadmium Fallback)
@@ -122,6 +136,8 @@ async function main() {
       unit: "mg/kg",
       basis: "dry_mass",
       referenceRole: ReferenceRole.INTERNATIONAL_FALLBACK,
+      notes:
+        "Codex CXS 193-1995 international fallback for cereal-based baked goods (dry-mass basis), supplementing PS 383 which specifies Lead and Arsenic only.",
       sourceUrl: "https://www.fao.org/fao-who-codexalimentarius/codex-texts/standards/en/",
     },
     // Chocolates & Confectionery (Codex Lead Fallback)
@@ -137,6 +153,8 @@ async function main() {
       unit: "mg/kg",
       basis: "mass",
       referenceRole: ReferenceRole.INTERNATIONAL_FALLBACK,
+      notes:
+        "Codex CXS 193-1995 international fallback Lead maximum limit (as-sold mass basis) for chocolate and cocoa confectionery when PSQCA lacks a numeric limit.",
       sourceUrl: "https://www.fao.org/fao-who-codexalimentarius/codex-texts/standards/en/",
     },
     // Infant Formula & Baby Foods (EU 2023/915 Cadmium International Fallbacks)
@@ -152,6 +170,8 @@ async function main() {
       unit: "mg/kg",
       basis: "mass",
       referenceRole: ReferenceRole.INTERNATIONAL_FALLBACK,
+      notes:
+        "EU 2023/915 Annex I §3.2 fallback for powdered cow's milk infant/follow-on formula (0.02 mg/kg as sold), applied because PS 1688-2008 and Codex lack a formula Cadmium ML.",
       sourceUrl: "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02023R0915-20260819",
     },
     {
@@ -166,6 +186,8 @@ async function main() {
       unit: "mg/kg",
       basis: "mass",
       referenceRole: ReferenceRole.INTERNATIONAL_FALLBACK,
+      notes:
+        "EU 2023/915 Annex I §3.2 fallback for processed cereal-based baby foods (0.04 mg/kg as sold), distinguished by productMatrix from powdered infant formula (0.02 mg/kg).",
       sourceUrl: "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02023R0915-20260819",
     },
     // Processed Fruit & Sauces (EU 2023/915 Cadmium International Fallback for fruit preserves, tomato ketchup/paste & sauces)
@@ -181,6 +203,8 @@ async function main() {
       unit: "mg/kg",
       basis: "mass",
       referenceRole: ReferenceRole.INTERNATIONAL_FALLBACK,
+      notes:
+        "EU 2023/915 Annex I §3.2 fruit/fruiting-vegetable derived Cadmium fallback (as-sold mass basis) for preserves, sauces, and tomato ketchup when PSQCA/Codex lack an ML.",
       sourceUrl: "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02023R0915-20260819",
     },
     // Secondary Comparison References (EU 2023/915)
@@ -196,6 +220,8 @@ async function main() {
       unit: "mg/kg",
       basis: "wet_mass",
       referenceRole: ReferenceRole.SECONDARY_COMPARISON,
+      notes:
+        "EU 2023/915 Annex I §3.1 strict raw/heat-treated milk Lead benchmark (wet-mass basis); displayed as secondary comparison alongside primary PSQCA/Codex CLR grading (FR-04-02).",
       sourceUrl: "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02023R0915-20260819",
     },
     {
@@ -210,6 +236,8 @@ async function main() {
       unit: "mg/kg",
       basis: "mass",
       referenceRole: ReferenceRole.SECONDARY_COMPARISON,
+      notes:
+        "EU 2023/915 Annex I §3.2 secondary comparison limit for milk chocolate (<30% total dry cocoa solids, as sold), shown alongside PSQCA/Codex primary limits (FR-04-02).",
       sourceUrl: "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02023R0915-20260819",
     },
     // Rice & Basmati Grains (Codex CXS 193 & EU 2023/915 Fallbacks for Lead)
@@ -225,6 +253,8 @@ async function main() {
       unit: "mg/kg",
       basis: "wet_mass",
       referenceRole: ReferenceRole.INTERNATIONAL_FALLBACK,
+      notes:
+        "Codex CXS 193-1995 cereal grains (including rice) international fallback Lead limit (0.20 mg/kg wet-mass basis), used because PSQCA lacks a standalone rice Lead ML.",
       sourceUrl: "https://www.fao.org/fao-who-codexalimentarius/codex-texts/standards/en/",
     },
     {
@@ -239,6 +269,8 @@ async function main() {
       unit: "mg/kg",
       basis: "wet_mass",
       referenceRole: ReferenceRole.SECONDARY_COMPARISON,
+      notes:
+        "EU 2023/915 Annex I §3.1 secondary comparison Lead limit for cereals including rice (0.20 mg/kg wet-mass basis), displayed alongside Codex CXS 193-1995 (FR-04-02).",
       sourceUrl: "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02023R0915-20260819",
     },
     // Commercial Bread & Bakery (Codex CXS 193 & EU 2023/915 Grain Ceiling Fallback for Cadmium)
@@ -254,6 +286,8 @@ async function main() {
       unit: "mg/kg",
       basis: "dry_mass",
       referenceRole: ReferenceRole.INTERNATIONAL_FALLBACK,
+      notes:
+        "Codex CXS 193-1995 cereal grain ceiling (0.20 mg/kg wheat-derived limit on dry-mass basis) applied as international fallback for bread and bakery products when PSQCA lacks a Cadmium ML.",
       sourceUrl: "https://www.fao.org/fao-who-codexalimentarius/codex-texts/standards/en/",
     },
     {
@@ -268,6 +302,8 @@ async function main() {
       unit: "mg/kg",
       basis: "mass",
       referenceRole: ReferenceRole.SECONDARY_COMPARISON,
+      notes:
+        "EU 2023/915 Annex I §3.2 secondary comparison Cadmium benchmark (0.20 mg/kg cereal grain ceiling, as-sold mass basis) for bread and bakery products (FR-04-02).",
       sourceUrl: "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02023R0915-20260819",
     },
   ];
@@ -288,6 +324,7 @@ async function main() {
       unit: std.unit,
       basis: std.basis,
       referenceRole: std.referenceRole,
+      notes: std.notes,
       sourceUrl: std.sourceUrl,
     };
 
@@ -316,77 +353,95 @@ async function main() {
       `${prodSummary.analysesCalculated} safety analyses precomputed.`
   );
 
-  // 5. Seed Health-Context Evidence (FR-16, idempotent)
-  console.log("5. Seeding Health-Context Evidence Records...");
-  if ((await prisma.healthContextEvidence.count()) === 0) {
-    await prisma.healthContextEvidence.createMany({
-      data: [
-        {
-          contaminant: ContaminantType.LEAD,
-          tag: "PREGNANCY",
-          summary:
-            "Prenatal lead exposure is linked with reduced gestational age, impaired neurodevelopment, and low birthweight.",
-          evidenceStrength: "STRONG",
-          sourceCitation: "WHO (2021) Guidelines for Clinical Management of Exposure to Lead",
-          reviewer: "SafeBite Medical Advisory Panel",
-          reviewDate: new Date("2026-05-15"),
-        },
-        {
-          contaminant: ContaminantType.LEAD,
-          tag: "INFANT",
-          summary:
-            "Young children absorb 4-5 times more ingested lead than adults; even low blood-lead levels irreversibly harm cognitive development.",
-          evidenceStrength: "STRONG",
-          sourceCitation: "UNICEF Pakistan & MoNHSRC (2026) Child Lead Exposure Study",
-          reviewer: "SafeBite Medical Advisory Panel",
-          reviewDate: new Date("2026-05-15"),
-        },
-        {
-          contaminant: ContaminantType.CADMIUM,
-          tag: "KIDNEY_ISSUE",
-          summary:
-            "Cadmium accumulates in the renal cortex and can exacerbate pre-existing renal tubular dysfunction.",
-          evidenceStrength: "STRONG",
-          sourceCitation: "EFSA Panel on Contaminants in the Food Chain (CONTAM)",
-          reviewer: "SafeBite Medical Advisory Panel",
-          reviewDate: new Date("2026-06-01"),
-        },
-      ],
+  // 5. Sync Curated Health-Context Evidence (FR-16, deterministic & idempotent)
+  console.log("5. Syncing Health-Context Evidence Records...");
+  const existingHealthRecords = await prisma.healthContextEvidence.findMany({
+    orderBy: { createdAt: "asc" },
+  });
+  const existingByKey = new Map<string, string>();
+  const duplicateIdsToDelete: string[] = [];
+
+  for (const row of existingHealthRecords) {
+    const key = `${row.contaminant}:${row.tag}`;
+    if (!existingByKey.has(key)) {
+      existingByKey.set(key, row.id);
+    } else {
+      duplicateIdsToDelete.push(row.id);
+    }
+  }
+
+  const desiredKeys = new Set(
+    HEALTH_CONTEXT_EVIDENCE_SEED.map((rec) => `${rec.contaminant}:${rec.tag}`)
+  );
+  const obsoleteIdsToDelete = existingHealthRecords
+    .filter((row) => !desiredKeys.has(`${row.contaminant}:${row.tag}`))
+    .map((row) => row.id);
+
+  const idsToDelete = [...duplicateIdsToDelete, ...obsoleteIdsToDelete];
+  if (idsToDelete.length > 0) {
+    await prisma.healthContextEvidence.deleteMany({
+      where: { id: { in: idsToDelete } },
     });
   }
 
-  // 6. Seed Exposure-Reduction Guidance (FR-17, idempotent)
-  console.log("6. Seeding Exposure-Reduction Guidance Records...");
-  if ((await prisma.exposureReductionGuidance.count()) === 0) {
-    await prisma.exposureReductionGuidance.createMany({
-      data: [
-        {
-          clrBand: "BELOW_LIMIT",
-          guidanceText:
-            "Reported concentrations are below applicable regulatory limits. Maintain a balanced, diverse diet.",
-          sourceCitation: "Codex Alimentarius Food Safety Recommendations",
-          reviewer: "SafeBite Nutrition Working Group",
-          reviewDate: new Date("2026-04-10"),
-        },
-        {
-          clrBand: "CLOSE_TO_LIMIT",
-          guidanceText:
-            "Reported levels approach regulatory thresholds. Consider moderating consumption frequency, especially for children.",
-          sourceCitation: "WHO General Precautionary Principles",
-          reviewer: "SafeBite Nutrition Working Group",
-          reviewDate: new Date("2026-04-10"),
-        },
-        {
-          clrBand: "ABOVE_LIMIT",
-          guidanceText:
-            "Reported concentration exceeds regulatory limits. Avoid regular consumption, consider safer alternatives in the category, and consult a healthcare professional if concerned.",
-          sourceCitation: "PSQCA & WHO Health Advisory",
-          reviewer: "SafeBite Nutrition Working Group",
-          reviewDate: new Date("2026-04-10"),
-        },
-      ],
+  for (const rec of HEALTH_CONTEXT_EVIDENCE_SEED) {
+    const key = `${rec.contaminant}:${rec.tag}`;
+    const existingId = existingByKey.get(key);
+    if (existingId) {
+      await prisma.healthContextEvidence.update({
+        where: { id: existingId },
+        data: rec,
+      });
+    } else {
+      await prisma.healthContextEvidence.create({
+        data: rec,
+      });
+    }
+  }
+  console.log(`   ✅ Health-Context Evidence synced: ${HEALTH_CONTEXT_EVIDENCE_SEED.length} reviewed records.`);
+
+  // 6. Sync Exposure-Reduction Guidance (FR-17, deterministic & idempotent)
+  console.log("6. Syncing Exposure-Reduction Guidance Records...");
+  const existingGuidance = await prisma.exposureReductionGuidance.findMany({
+    orderBy: { createdAt: "asc" },
+  });
+  const guidanceByBand = new Map<string, string>();
+  const duplicateGuidanceIds: string[] = [];
+
+  for (const g of existingGuidance) {
+    if (!guidanceByBand.has(g.clrBand)) {
+      guidanceByBand.set(g.clrBand, g.id);
+    } else {
+      duplicateGuidanceIds.push(g.id);
+    }
+  }
+
+  const desiredBands = new Set(EXPOSURE_REDUCTION_GUIDANCE_SEED.map((g) => g.clrBand));
+  const obsoleteGuidanceIds = existingGuidance
+    .filter((g) => !desiredBands.has(g.clrBand))
+    .map((g) => g.id);
+
+  const guidanceIdsToDelete = [...duplicateGuidanceIds, ...obsoleteGuidanceIds];
+  if (guidanceIdsToDelete.length > 0) {
+    await prisma.exposureReductionGuidance.deleteMany({
+      where: { id: { in: guidanceIdsToDelete } },
     });
   }
+
+  for (const rec of EXPOSURE_REDUCTION_GUIDANCE_SEED) {
+    const existingId = guidanceByBand.get(rec.clrBand);
+    if (existingId) {
+      await prisma.exposureReductionGuidance.update({
+        where: { id: existingId },
+        data: rec,
+      });
+    } else {
+      await prisma.exposureReductionGuidance.create({
+        data: rec,
+      });
+    }
+  }
+  console.log(`   ✅ Exposure-Reduction Guidance synced: ${EXPOSURE_REDUCTION_GUIDANCE_SEED.length} bands.`);
 
   console.log("🎉 SafeBite Database Seeding Completed Successfully!");
 }

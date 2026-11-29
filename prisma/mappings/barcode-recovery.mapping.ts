@@ -228,7 +228,7 @@ export const DUPLICATE_PRODUCT_MERGES: Record<string, string> = {
 
 /**
  * Product code prefixes belonging to non-consumer academic/blinded/raw/pooled research records
- * (kept in DB as RESEARCH_BENCHMARK with isConsumerFacing=false unless zero-data placeholder)
+ * (kept in DB as ProductType.RESEARCH unless zero-data placeholder)
  */
 export const NON_CONSUMER_RESEARCH_PREFIXES = new Set<string>([
   // Pooled statistical meta-aggregates

@@ -17,6 +17,7 @@ import {
   NON_CONSUMER_RESEARCH_PREFIXES,
 } from "./mappings/barcode-recovery.mapping.js";
 import { normalizeProductDisplay } from "./mappings/product-display.mapping.js";
+import { RESEARCH_SOURCE_ENRICHMENT_BY_ID } from "./mappings/research-sources.mapping.js";
 import { safetyEngineService } from "../src/services/safety-engine.service.js";
 import { standardResolverService } from "../src/services/standard-resolver.service.js";
 import { cleanBarcode, isValidGtin } from "../src/utils/barcode.utils.js";
@@ -183,17 +184,21 @@ export async function seedProducts(
 
   for (const s of rawSources) {
     const externalSourceId = Number(s.source_id);
-    const pubYear = s.publication_year ? parseInt(String(s.publication_year), 10) : 2020;
+    const enriched = RESEARCH_SOURCE_ENRICHMENT_BY_ID.get(externalSourceId);
+    const rawPubYear = s.publication_year ? parseInt(String(s.publication_year), 10) : 2020;
+    const publicationYear = enriched?.publicationYear ?? (isNaN(rawPubYear) ? 2020 : rawPubYear);
 
     const sourceData = {
       externalSourceId,
       title: String(s.title || `Research Source ${externalSourceId}`).trim(),
       authors: String(s.authors || "Research Team").trim(),
-      publicationYear: isNaN(pubYear) ? 2020 : pubYear,
-      journal: s.journal ? String(s.journal).trim() : null,
-      location: s.country_location ? String(s.country_location).trim() : null,
-      methodology: s.method ? String(s.method).trim() : null,
-      doi: s.doi ? String(s.doi).trim() : null,
+      publicationYear,
+      journal: enriched?.journal ?? (s.journal ? String(s.journal).trim() : null),
+      location: enriched?.location ?? (s.country_location ? String(s.country_location).trim() : null),
+      sampleSize: enriched?.sampleSize ?? null,
+      methodology: enriched?.methodology ?? (s.method ? String(s.method).trim() : null),
+      summary: enriched?.summary ?? null,
+      doi: enriched?.doi ?? (s.doi ? String(s.doi).trim() : null),
       url: s.source_url ? String(s.source_url).trim() : null,
     };
 
@@ -387,7 +392,7 @@ export async function seedProducts(
     }
   }
 
-  // Helper to classify each product into ProductType & isConsumerFacing
+  // Helper to classify each product into ProductType
   const UNBRANDED_MARKERS = new Set([
     "unbranded / open market",
     "open",
@@ -396,16 +401,13 @@ export async function seedProducts(
     "kenya open market",
   ]);
 
-  function classifyProduct(productCode: string, brand: string): {
-    productType: ProductType;
-    isConsumerFacing: boolean;
-  } {
+  function classifyProduct(productCode: string, brand: string): ProductType {
     const prefix = productCode.split("-")[0];
     if (NON_CONSUMER_RESEARCH_PREFIXES.has(prefix)) {
-      return { productType: ProductType.RESEARCH_BENCHMARK, isConsumerFacing: false };
+      return ProductType.RESEARCH;
     }
     if (INFORMAL_WRAPPED_CANDY_CODES.has(productCode)) {
-      return { productType: ProductType.INFORMAL_WRAPPED, isConsumerFacing: true };
+      return ProductType.INFORMAL;
     }
     const bLower = brand.toLowerCase().trim();
     const isUnbranded =
@@ -413,9 +415,9 @@ export async function seedProducts(
       bLower.includes("unbranded") ||
       bLower.includes("open market");
     if (TRUE_LOOSE_COMMODITY_CODES.has(productCode) || isUnbranded) {
-      return { productType: ProductType.LOOSE_COMMODITY, isConsumerFacing: true };
+      return ProductType.LOOSE;
     }
-    return { productType: ProductType.COMMERCIAL_PACKAGED, isConsumerFacing: true };
+    return ProductType.PACKAGED;
   }
 
   // Build product_id -> primary barcode map
@@ -454,9 +456,9 @@ export async function seedProducts(
       p.brand && String(p.brand).trim() !== ""
         ? String(p.brand).trim()
         : "Unbranded / Open Market";
-    const { productType } = classifyProduct(productCode, brand);
+    const productType = classifyProduct(productCode, brand);
 
-    if (productType === ProductType.RESEARCH_BENCHMARK && !measuredProductIds.has(review4Id)) {
+    if (productType === ProductType.RESEARCH && !measuredProductIds.has(review4Id)) {
       excludedProductCodes.add(productCode);
       purgedZeroDataCount++;
       continue; // Purge zero-research-data academic placeholders
@@ -503,7 +505,7 @@ export async function seedProducts(
 
     const rawBrand = p.brand && String(p.brand).trim() !== "" ? String(p.brand).trim() : "Unbranded / Open Market";
     const rawName = String(p.product_name || `Product ${productCode}`).trim();
-    const { productType, isConsumerFacing } = classifyProduct(productCode, rawBrand);
+    const productType = classifyProduct(productCode, rawBrand);
     const { brand, name } = normalizeProductDisplay(productCode, rawBrand, rawName);
 
     const matrix = INFORMAL_WRAPPED_CANDY_CODES.has(productCode)
@@ -525,7 +527,6 @@ export async function seedProducts(
       packageSize: p.n_samples ? `${p.n_samples} samples collected` : null,
       matrix,
       productType,
-      isConsumerFacing,
     };
 
     const upserted = await prisma.product.upsert({

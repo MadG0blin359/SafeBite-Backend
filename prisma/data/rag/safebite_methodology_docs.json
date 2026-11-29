@@ -1,0 +1,83 @@
+[
+  {
+    "sourceRecordId": "METH-CLR-MARGIN",
+    "sourceType": "POLICY",
+    "title": "Concentration-to-Limit Ratio (CLR), Safety Margin & Status Bands",
+    "ruleVersion": "1.0.0",
+    "srsRefs": ["EQ-3.1", "EQ-3.2", "FR-04", "GR-05"],
+    "content": "SafeBite evaluates each measured contaminant using the Concentration-to-Limit Ratio: CLR = Measured Concentration (C) / Applicable Regulatory Limit (L). The Safety Margin is defined as Margin = 1 - CLR (positive values indicate concentrations below the limit; negative values indicate an exceedance). Per-contaminant comparison bands map deterministically to exact Status Catalogue strings: CLR < 0.80 is 'Below Limit' (ST-01); 0.80 <= CLR < 1.00 is 'Close to Limit' (ST-02); CLR = 1.00 is 'At Limit' (ST-03); and CLR > 1.00 is 'Above Limit' (ST-04).",
+    "sourceUrl": "https://github.com/SafeBite/SafeBite-Backend/blob/main/SafeBite_SRS_V4_1.md"
+  },
+  {
+    "sourceRecordId": "METH-CCI-GRADES",
+    "sourceType": "POLICY",
+    "title": "Cumulative Contamination Index (CCI) & Decision-Support Grades (A–F)",
+    "ruleVersion": "1.0.0",
+    "srsRefs": ["EQ-3.3", "FR-05", "FR-06"],
+    "content": "When a product meets minimum evidence eligibility, SafeBite computes the Cumulative Contamination Index (CCI) as the arithmetic mean of eligible CLR values: CCI = (1 / k) * sum(CLR_i). Decision-Support Grades (A–F) combine overall CCI and maximum individual CLR (maxCLR): Grade A requires CCI < 0.30 and maxCLR < 0.50; Grade B requires CCI < 0.60 and maxCLR < 0.80; Grade C requires CCI < 0.80 and maxCLR <= 1.00; Grade D requires CCI <= 1.00 and maxCLR <= 1.20; and Grade F applies when CCI > 1.00 or maxCLR > 1.20. Food Safety Override: if ANY eligible tested contaminant breaches its legal limit (CLR > 1.00), SafeBite immediately assigns Grade F ('Above Limit') even if fewer than two eligible metals were available.",
+    "sourceUrl": "https://github.com/SafeBite/SafeBite-Backend/blob/main/SafeBite_SRS_V4_1.md"
+  },
+  {
+    "sourceRecordId": "METH-ELIGIBILITY-MIN",
+    "sourceType": "POLICY",
+    "title": "Minimum Evidence Eligibility & Insufficient Data (MIN_ELIGIBLE_NOT_MET)",
+    "ruleVersion": "1.0.0",
+    "srsRefs": ["FR-06-06", "GR-03", "Table-4", "Table-5"],
+    "content": "To prevent false reassurance from partial chemical panels, SafeBite assigns an A–D passing grade only when a product has at least 2 eligible comparable product-specific or brand-level measurements (k >= 2) AND includes at least one primary toxic priority metal (Lead [Pb] or Cadmium [Cd]), unless a single contaminant breaches its limit (CLR > 1.0 -> Grade F safety override). When eligibility is not met, SafeBite returns overall status 'Insufficient Data' (ST-08) with reason code 'MIN_ELIGIBLE_NOT_MET' (or 'NO_RESEARCH_RECORD' if zero measurements exist) and sets grade = null.",
+    "sourceUrl": "https://github.com/SafeBite/SafeBite-Backend/blob/main/SafeBite_SRS_V4_1.md"
+  },
+  {
+    "sourceRecordId": "METH-MISSING-DATA-LOD",
+    "sourceType": "POLICY",
+    "title": "Untested Metals (GR-01) & Below Limit of Detection (BELOW_LOD) Imputation",
+    "ruleVersion": "1.0.0",
+    "srsRefs": ["GR-01", "FR-03", "Table-5"],
+    "content": "Under Global Rule GR-01, SafeBite tracks five core metals—Lead (Pb), Cadmium (Cd), Chromium (Cr), Cobalt (Co), and Copper (Cu). Any metal not measured in the source literature is strictly labeled 'Not Tested' with reason code 'NO_MEASUREMENT' and is NEVER treated as zero or assumed safe. When a study reports a measurement as non-detected or below the analytical Limit of Detection (measurementStatus = 'BELOW_LOD' with numeric rawLOD), SafeBite applies the WHO GEMS/Food middle-bound imputation (C = rawLOD / 2) to evaluate compliance without silently discarding compliant non-detects.",
+    "sourceUrl": "https://github.com/SafeBite/SafeBite-Backend/blob/main/SafeBite_SRS_V4_1.md"
+  },
+  {
+    "sourceRecordId": "METH-STANDARD-HIERARCHY",
+    "sourceType": "POLICY",
+    "title": "Three-Tier Regulatory Limit Resolution Hierarchy & NO_LIMIT Gaps",
+    "ruleVersion": "1.0.0",
+    "srsRefs": ["FR-04-01", "FR-04-02", "FR-04-03", "Table-8"],
+    "content": "For every contaminant measurement, SafeBite resolves the reference limit across a deterministic three-tier hierarchy: (1) Primary National Statutory Standard: Pakistan Standards and Quality Control Authority (PSQCA) matching category and product matrix; (2) International Fallback: Codex Alimentarius (CXS 193-1995) when no PSQCA limit exists for that matrix/metal; and (3) Regional Fallback / Secondary Comparison: European Commission Regulation (EU 2023/915). If no statutory limit exists in any tier (commonly for total Chromium or Cobalt in finished solid foods or juices), the contaminant is marked 'No Applicable Limit Found' (ST-06, reason code 'NO_LIMIT') and excluded from numeric CLR scoring.",
+    "sourceUrl": "https://github.com/SafeBite/SafeBite-Backend/blob/main/SafeBite_SRS_V4_1.md"
+  },
+  {
+    "sourceRecordId": "METH-EVIDENCE-LEVELS",
+    "sourceType": "POLICY",
+    "title": "Evidence Granularity: Product-Specific, Brand-Level & Category-Level (GR-03)",
+    "ruleVersion": "1.0.0",
+    "srsRefs": ["FR-03-07", "FR-08-04", "GR-03"],
+    "content": "SafeBite classifies every laboratory observation into one of three evidence levels: PRODUCT_SPECIFIC (measured on that exact named product/SKU), BRAND_LEVEL (measured under that brand line), or CATEGORY_LEVEL (open-market or aggregate category sampling). When multiple batches exist at the same tier, SafeBite selects the conservative worst-case measured concentration. Under Global Rule GR-03, category-level measurements are marked 'Not Comparable' (reason code 'NOT_PRODUCT_SPECIFIC') and cannot generate a CCI, Decision-Support Grade, or safer-alternative recommendation.",
+    "sourceUrl": "https://github.com/SafeBite/SafeBite-Backend/blob/main/SafeBite_SRS_V4_1.md"
+  },
+  {
+    "sourceRecordId": "METH-PRODUCT-TYPES",
+    "sourceType": "POLICY",
+    "title": "Product Taxonomy: Packaged, Informal, Loose & Research Benchmarks",
+    "ruleVersion": "1.0.0",
+    "srsRefs": ["FR-01", "FR-02", "FR-08"],
+    "content": "SafeBite segments catalog entries into four concise ProductType classes: (1) PACKAGED: named supermarket retail SKUs targeted by EAN-13/UPC-A barcode scanning and product alternatives; (2) INFORMAL: individually named, unbarcoded cottage-industry wrapped candies searchable by name; (3) LOOSE: unbranded open-market staples (loose tea, floral honey, rice, flour, pulses) without retail barcodes; and (4) RESEARCH: blinded study codes, raw farm produce, or pooled statistical aggregates kept hidden from default consumer search and never recommended as store-bought shopping alternatives.",
+    "sourceUrl": "https://github.com/SafeBite/SafeBite-Backend/blob/main/SafeBite_SRS_V4_1.md"
+  },
+  {
+    "sourceRecordId": "METH-STATUS-CATALOGUE",
+    "sourceType": "POLICY",
+    "title": "Standardized Status Catalogue & Assistant Boundary Messages (GR-05)",
+    "ruleVersion": "1.0.0",
+    "srsRefs": ["GR-05", "FR-11-06", "FR-16-07", "Table-4"],
+    "content": "Global Rule GR-05 requires exact canonical wording from SafeBite's Status Catalogue across backend responses, mobile screens, and AI assistant explanations: 'Below Limit' (ST-01), 'Close to Limit' (ST-02), 'At Limit' (ST-03), 'Above Limit' (ST-04), 'Not Tested' (ST-05), 'No Applicable Limit Found' (ST-06), 'Not Comparable' (ST-07), 'Insufficient Data' (ST-08), 'Product Not Found' (ST-09), 'Cached Result' (ST-10), 'Cached Data Expired' (ST-11), 'Assistant Unavailable' (ST-12), 'No Supporting Evidence Found' (ST-13), and 'No Health-Context Evidence Found' (ST-14).",
+    "sourceUrl": "https://github.com/SafeBite/SafeBite-Backend/blob/main/SafeBite_SRS_V4_1.md"
+  },
+  {
+    "sourceRecordId": "METH-LIMITATIONS-MEDICAL",
+    "sourceType": "POLICY",
+    "title": "System Scope, Non-Medical Boundary & Prohibited Detox Claims (GR-04, FR-11-09)",
+    "ruleVersion": "1.0.0",
+    "srsRefs": ["GR-04", "FR-07", "FR-11-07", "FR-11-09", "FR-17-03"],
+    "content": "Under Global Rule GR-04, CLR, CCI, and Decision-Support Grades are strictly published concentration-comparison outputs; SafeBite does not perform independent laboratory testing, estimate individual dietary exposure (dose per body weight), issue regulatory compliance certification, or guarantee food safety. Under FR-11-09 and FR-17-03, the assistant and guidance modules must decline medical diagnosis, treatment recommendations, or personalized safe/unsafe verdicts, must never state or imply that exercise, sweating, supplements, detox products, or specific diets remove heavy metals from the body, and must advise consulting a qualified doctor or dietitian.",
+    "sourceUrl": "https://github.com/SafeBite/SafeBite-Backend/blob/main/SafeBite_SRS_V4_1.md"
+  }
+]

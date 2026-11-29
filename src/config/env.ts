@@ -84,6 +84,8 @@ const envSchema = z.object({
   SMTP_FROM: z.string().default("SafeBite <noreply@safebite.live>"),
 
   // AI Providers for RAG
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_EMBEDDING_MODEL: z.string().trim().min(1).default("gemini-embedding-001"),
   OPENAI_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
 })

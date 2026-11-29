@@ -13,6 +13,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "prisma:seed": "tsx prisma/seed.ts",
+    "rag:index": "tsx scripts/reindex-embeddings.ts",
     "test:e2e": "tsx scripts/test-endpoints.ts"
   },
   "keywords": [

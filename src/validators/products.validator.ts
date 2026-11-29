@@ -17,7 +17,7 @@ export const listProductsQuerySchema = z.object({
   brand: z.string().trim().min(1).max(100).optional(),
   hasBarcode: booleanQueryParam,
   productType: z
-    .enum(["COMMERCIAL_PACKAGED", "INFORMAL_WRAPPED", "LOOSE_COMMODITY", "RESEARCH_BENCHMARK"])
+    .enum(["PACKAGED", "INFORMAL", "LOOSE", "RESEARCH"])
     .optional(),
   includeBenchmarks: booleanQueryParam,
   grade: z.enum(["A", "B", "C", "D", "F"]).optional(),
