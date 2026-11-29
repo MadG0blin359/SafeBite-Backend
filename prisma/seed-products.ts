@@ -547,31 +547,39 @@ export async function seedProducts(
     }
   }
 
-  // 4. Ingest Product Barcodes into `product_barcodes` (fresh sync so reassigned ownership is exact)
+  // 4. Ingest Product Barcodes into `product_barcodes` in batches (fresh sync after deleteMany)
   console.log(`   🛒 Ingesting ${resolvedBarcodeMap.size} unique retail barcodes...`);
   await prisma.productBarcode.deleteMany({});
-  let barcodesIngested = 0;
+
+  const barcodeRows: Array<{
+    barcode: string;
+    productId: string;
+    format: string;
+    productName: string | null;
+    packaging: string | null;
+    sourceUrl: string | null;
+  }> = [];
 
   for (const [barcode, info] of resolvedBarcodeMap.entries()) {
     const dbProductId = productIdMap.get(info.productId);
     if (!dbProductId) continue;
 
-    const barcodeData = {
+    barcodeRows.push({
       barcode,
       productId: dbProductId,
       format: info.format,
       productName: info.productName || null,
       packaging: info.packaging || null,
       sourceUrl: info.sourceUrl || null,
-    };
-
-    await prisma.productBarcode.upsert({
-      where: { barcode },
-      update: barcodeData,
-      create: barcodeData,
     });
+  }
 
-    barcodesIngested++;
+  const BARCODE_BATCH_SIZE = 200;
+  let barcodesIngested = 0;
+  for (let i = 0; i < barcodeRows.length; i += BARCODE_BATCH_SIZE) {
+    const batch = barcodeRows.slice(i, i + BARCODE_BATCH_SIZE);
+    await prisma.productBarcode.createMany({ data: batch });
+    barcodesIngested += batch.length;
   }
 
   // 5. Ingest Heavy Metal Measurements (1,693 measurements for 5 tracked metals)
@@ -581,6 +589,9 @@ export async function seedProducts(
   // Clear existing research data for these products to ensure clean idempotent state
   await prisma.researchData.deleteMany({});
 
+  const rawProductById = new Map<number, any>(
+    rawProducts.map((p) => [Number(p.product_id), p])
+  );
   const researchDataRows: any[] = [];
 
   for (const m of rawMeasurements) {
@@ -592,7 +603,7 @@ export async function seedProducts(
 
     const review4ProductId = Number(m.product_id);
     const dbProductId = productIdMap.get(review4ProductId);
-    const rawProd = rawProducts.find((p) => Number(p.product_id) === review4ProductId);
+    const rawProd = rawProductById.get(review4ProductId);
     if (!rawProd || !dbProductId) continue;
 
     const rawCat = String(rawProd.category || "").trim();

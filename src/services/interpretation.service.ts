@@ -2,7 +2,6 @@ import {
   StatusCatalogue,
   ReasonCodes,
   CONTAMINANT_NAMES,
-  CONTAMINANT_SYMBOLS,
 } from "../constants/status.constants.js";
 import { ProductSafetyScoreResult } from "./scoring.service.js";
 

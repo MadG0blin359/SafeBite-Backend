@@ -148,8 +148,13 @@ async function run() {
   });
   console.log('=== STANDARD AUTHORITIES ===');
   console.log(JSON.stringify(stdAuthorities, null, 2));
-
-  await prisma.$disconnect();
 }
 
-run().catch(console.error);
+run()
+  .catch((err) => {
+    console.error('❌ Breakdown stats failed:', err);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

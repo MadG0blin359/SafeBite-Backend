@@ -217,25 +217,34 @@ export const productsService = {
   },
 
   /**
+   * Resolves a product UUID or productCode to its canonical UUID without loading relations.
+   */
+  async resolveProductId(identifier: string): Promise<string> {
+    const where: Prisma.ProductWhereInput = UUID_REGEX.test(identifier)
+      ? { id: identifier }
+      : { productCode: { equals: identifier, mode: "insensitive" } };
+
+    const product = await prisma.product.findFirst({
+      where,
+      select: { id: true },
+    });
+
+    if (!product) {
+      throw new AppError(404, `Product not found for identifier: ${identifier}`);
+    }
+
+    return product.id;
+  },
+
+  /**
    * Get product details by ID or productCode.
    */
   async getProductById(identifier: string) {
-    const isUuid = UUID_REGEX.test(identifier);
-
-    const product = isUuid
-      ? await prisma.product.findUnique({
-          where: { id: identifier },
-          include: PRODUCT_DETAIL_INCLUDE,
-        })
-      : await prisma.product.findFirst({
-          where: {
-            OR: [
-              { productCode: { equals: identifier, mode: "insensitive" } },
-              { id: identifier },
-            ],
-          },
-          include: PRODUCT_DETAIL_INCLUDE,
-        });
+    const id = await this.resolveProductId(identifier);
+    const product = await prisma.product.findUnique({
+      where: { id },
+      include: PRODUCT_DETAIL_INCLUDE,
+    });
 
     if (!product) {
       throw new AppError(404, `Product not found for identifier: ${identifier}`);

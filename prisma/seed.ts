@@ -6,6 +6,53 @@ import { EXPOSURE_REDUCTION_GUIDANCE_SEED } from "./mappings/exposure-reduction-
 
 const prisma = new PrismaClient();
 
+/**
+ * Idempotently reconciles a seeded table by natural key: removes duplicate or obsolete rows,
+ * updates existing records in place, and creates any newly introduced records.
+ */
+async function reconcileByKey<TRow extends { id: string }, TRec>(
+  existingRows: TRow[],
+  desiredRecords: TRec[],
+  getRowKey: (row: TRow) => string,
+  getRecKey: (rec: TRec) => string,
+  ops: {
+    deleteMany: (ids: string[]) => Promise<unknown>;
+    update: (id: string, rec: TRec) => Promise<unknown>;
+    create: (rec: TRec) => Promise<unknown>;
+  }
+): Promise<void> {
+  const existingByKey = new Map<string, string>();
+  const duplicateIds: string[] = [];
+
+  for (const row of existingRows) {
+    const key = getRowKey(row);
+    if (!existingByKey.has(key)) {
+      existingByKey.set(key, row.id);
+    } else {
+      duplicateIds.push(row.id);
+    }
+  }
+
+  const desiredKeys = new Set(desiredRecords.map(getRecKey));
+  const obsoleteIds = existingRows
+    .filter((row) => !desiredKeys.has(getRowKey(row)))
+    .map((row) => row.id);
+
+  const idsToDelete = [...duplicateIds, ...obsoleteIds];
+  if (idsToDelete.length > 0) {
+    await ops.deleteMany(idsToDelete);
+  }
+
+  for (const rec of desiredRecords) {
+    const existingId = existingByKey.get(getRecKey(rec));
+    if (existingId) {
+      await ops.update(existingId, rec);
+    } else {
+      await ops.create(rec);
+    }
+  }
+}
+
 async function main() {
   console.log("🌱 Starting SafeBite Database Seeding...");
 
@@ -355,92 +402,32 @@ async function main() {
 
   // 5. Sync Curated Health-Context Evidence (FR-16, deterministic & idempotent)
   console.log("5. Syncing Health-Context Evidence Records...");
-  const existingHealthRecords = await prisma.healthContextEvidence.findMany({
-    orderBy: { createdAt: "asc" },
-  });
-  const existingByKey = new Map<string, string>();
-  const duplicateIdsToDelete: string[] = [];
-
-  for (const row of existingHealthRecords) {
-    const key = `${row.contaminant}:${row.tag}`;
-    if (!existingByKey.has(key)) {
-      existingByKey.set(key, row.id);
-    } else {
-      duplicateIdsToDelete.push(row.id);
+  await reconcileByKey(
+    await prisma.healthContextEvidence.findMany({ orderBy: { createdAt: "asc" } }),
+    HEALTH_CONTEXT_EVIDENCE_SEED,
+    (row) => `${row.contaminant}:${row.tag}`,
+    (rec) => `${rec.contaminant}:${rec.tag}`,
+    {
+      deleteMany: (ids) => prisma.healthContextEvidence.deleteMany({ where: { id: { in: ids } } }),
+      update: (id, data) => prisma.healthContextEvidence.update({ where: { id }, data }),
+      create: (data) => prisma.healthContextEvidence.create({ data }),
     }
-  }
-
-  const desiredKeys = new Set(
-    HEALTH_CONTEXT_EVIDENCE_SEED.map((rec) => `${rec.contaminant}:${rec.tag}`)
   );
-  const obsoleteIdsToDelete = existingHealthRecords
-    .filter((row) => !desiredKeys.has(`${row.contaminant}:${row.tag}`))
-    .map((row) => row.id);
-
-  const idsToDelete = [...duplicateIdsToDelete, ...obsoleteIdsToDelete];
-  if (idsToDelete.length > 0) {
-    await prisma.healthContextEvidence.deleteMany({
-      where: { id: { in: idsToDelete } },
-    });
-  }
-
-  for (const rec of HEALTH_CONTEXT_EVIDENCE_SEED) {
-    const key = `${rec.contaminant}:${rec.tag}`;
-    const existingId = existingByKey.get(key);
-    if (existingId) {
-      await prisma.healthContextEvidence.update({
-        where: { id: existingId },
-        data: rec,
-      });
-    } else {
-      await prisma.healthContextEvidence.create({
-        data: rec,
-      });
-    }
-  }
   console.log(`   ✅ Health-Context Evidence synced: ${HEALTH_CONTEXT_EVIDENCE_SEED.length} reviewed records.`);
 
   // 6. Sync Exposure-Reduction Guidance (FR-17, deterministic & idempotent)
   console.log("6. Syncing Exposure-Reduction Guidance Records...");
-  const existingGuidance = await prisma.exposureReductionGuidance.findMany({
-    orderBy: { createdAt: "asc" },
-  });
-  const guidanceByBand = new Map<string, string>();
-  const duplicateGuidanceIds: string[] = [];
-
-  for (const g of existingGuidance) {
-    if (!guidanceByBand.has(g.clrBand)) {
-      guidanceByBand.set(g.clrBand, g.id);
-    } else {
-      duplicateGuidanceIds.push(g.id);
+  await reconcileByKey(
+    await prisma.exposureReductionGuidance.findMany({ orderBy: { createdAt: "asc" } }),
+    EXPOSURE_REDUCTION_GUIDANCE_SEED,
+    (row) => row.clrBand,
+    (rec) => rec.clrBand,
+    {
+      deleteMany: (ids) => prisma.exposureReductionGuidance.deleteMany({ where: { id: { in: ids } } }),
+      update: (id, data) => prisma.exposureReductionGuidance.update({ where: { id }, data }),
+      create: (data) => prisma.exposureReductionGuidance.create({ data }),
     }
-  }
-
-  const desiredBands = new Set(EXPOSURE_REDUCTION_GUIDANCE_SEED.map((g) => g.clrBand));
-  const obsoleteGuidanceIds = existingGuidance
-    .filter((g) => !desiredBands.has(g.clrBand))
-    .map((g) => g.id);
-
-  const guidanceIdsToDelete = [...duplicateGuidanceIds, ...obsoleteGuidanceIds];
-  if (guidanceIdsToDelete.length > 0) {
-    await prisma.exposureReductionGuidance.deleteMany({
-      where: { id: { in: guidanceIdsToDelete } },
-    });
-  }
-
-  for (const rec of EXPOSURE_REDUCTION_GUIDANCE_SEED) {
-    const existingId = guidanceByBand.get(rec.clrBand);
-    if (existingId) {
-      await prisma.exposureReductionGuidance.update({
-        where: { id: existingId },
-        data: rec,
-      });
-    } else {
-      await prisma.exposureReductionGuidance.create({
-        data: rec,
-      });
-    }
-  }
+  );
   console.log(`   ✅ Exposure-Reduction Guidance synced: ${EXPOSURE_REDUCTION_GUIDANCE_SEED.length} bands.`);
 
   console.log("🎉 SafeBite Database Seeding Completed Successfully!");

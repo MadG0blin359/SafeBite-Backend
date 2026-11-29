@@ -207,11 +207,6 @@ export const TRUE_LOOSE_COMMODITY_CODES = new Set<string>([
 ]);
 
 /**
- * Backwards-compatible alias for genuine loose commodities
- */
-export const BULK_LOOSE_COMMODITY_CODES = TRUE_LOOSE_COMMODITY_CODES;
-
-/**
  * 8 Exact & spelling-duplicate commercial product rows merged into their canonical product codes
  * (duplicateProductCode -> canonicalProductCode)
  */

@@ -78,6 +78,10 @@ class GeminiEmbeddingService {
     }
 
     const normalized = texts.map((t) => t.trim());
+    if (normalized.some((t) => t.length === 0)) {
+      throw new Error("Cannot generate embeddings for empty input text.");
+    }
+
     const response = await fetch(GEMINI_EMBEDDINGS_ENDPOINT, {
       method: "POST",
       headers: {
@@ -92,14 +96,22 @@ class GeminiEmbeddingService {
       signal: AbortSignal.timeout(timeoutMs),
     });
 
+    const rawBody = await response.text().catch(() => "");
     if (!response.ok) {
-      const errorBody = await response.text().catch(() => "");
       throw new Error(
-        `Gemini embeddings API failed (${response.status} ${response.statusText}): ${errorBody.slice(0, 600)}`
+        `Gemini embeddings API failed (${response.status} ${response.statusText}): ${rawBody.slice(0, 600)}`
       );
     }
 
-    const payload = (await response.json()) as OpenAIEmbeddingResponse;
+    let payload: OpenAIEmbeddingResponse;
+    try {
+      payload = JSON.parse(rawBody) as OpenAIEmbeddingResponse;
+    } catch {
+      throw new Error(
+        `Gemini embeddings API returned invalid JSON (${response.status}): ${rawBody.slice(0, 300)}`
+      );
+    }
+
     if (!payload.data || payload.data.length !== normalized.length) {
       throw new Error(
         `Gemini embeddings API returned ${payload.data?.length ?? 0} vectors for ${normalized.length} inputs`

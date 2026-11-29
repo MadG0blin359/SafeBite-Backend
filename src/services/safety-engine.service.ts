@@ -1,16 +1,11 @@
 import { prisma } from "../config/prisma.js";
-import {
-  ACTIVE_RULE_VERSION,
-  StatusCatalogue,
-  ReasonCodes,
-  CONTAMINANT_REGISTRY,
-  ContaminantRegistryType,
-} from "../constants/status.constants.js";
+import { ACTIVE_RULE_VERSION, CONTAMINANT_REGISTRY } from "../constants/status.constants.js";
 import { standardResolverService } from "./standard-resolver.service.js";
 import { clrService, ClrCalculationResult, ContaminantMeasurementInput } from "./clr.service.js";
 import { scoringService, ProductSafetyScoreResult } from "./scoring.service.js";
 import { interpretationService, PlainLanguageInterpretation } from "./interpretation.service.js";
-import { ContaminantType } from "@prisma/client";
+import { logger } from "../utils/logger.js";
+import { ContaminantType, EvidenceLevel } from "@prisma/client";
 
 export interface CompleteSafetyAnalysisResponse {
   product: {
@@ -63,29 +58,22 @@ export const safetyEngineService = {
       // Hierarchical evidence retrieval: Product-Specific > Brand-Level > Category-Level (FR-03-07)
       // When multiple batches exist at the same evidence tier (e.g., merged duplicate samples),
       // select the conservative worst-case (highest measured concentration, preferring MEASURED over BELOW_LOD).
-      const selectConservative = (pool: typeof measurements) => {
-        if (pool.length === 0) return undefined;
-        if (pool.length === 1) return pool[0];
-        return [...pool].sort((a, b) => {
-          const aMeasured = a.measurementStatus === "MEASURED" && a.concentration !== null ? 1 : 0;
-          const bMeasured = b.measurementStatus === "MEASURED" && b.concentration !== null ? 1 : 0;
-          if (aMeasured !== bMeasured) return bMeasured - aMeasured;
-          return (b.concentration ?? -1) - (a.concentration ?? -1);
-        })[0];
-      };
-
-      let selectedMeasurement = selectConservative(
-        measurements.filter((m) => m.evidenceLevel === "PRODUCT_SPECIFIC")
-      );
-      if (!selectedMeasurement) {
-        selectedMeasurement = selectConservative(
-          measurements.filter((m) => m.evidenceLevel === "BRAND_LEVEL")
-        );
-      }
-      if (!selectedMeasurement) {
-        selectedMeasurement = selectConservative(
-          measurements.filter((m) => m.evidenceLevel === "CATEGORY_LEVEL")
-        );
+      const evidenceTiers: EvidenceLevel[] = [
+        EvidenceLevel.PRODUCT_SPECIFIC,
+        EvidenceLevel.BRAND_LEVEL,
+        EvidenceLevel.CATEGORY_LEVEL,
+      ];
+      let selectedMeasurement: (typeof measurements)[number] | undefined;
+      for (const tier of evidenceTiers) {
+        const pool = measurements.filter((m) => m.evidenceLevel === tier);
+        if (pool.length === 0) continue;
+        selectedMeasurement = pool.reduce((best, curr) => {
+          const bestMeasured = best.measurementStatus === "MEASURED" && best.concentration !== null ? 1 : 0;
+          const currMeasured = curr.measurementStatus === "MEASURED" && curr.concentration !== null ? 1 : 0;
+          if (currMeasured !== bestMeasured) return currMeasured > bestMeasured ? curr : best;
+          return (curr.concentration ?? -1) > (best.concentration ?? -1) ? curr : best;
+        });
+        break;
       }
 
       let measurementInput: ContaminantMeasurementInput | null = null;
@@ -160,7 +148,7 @@ export const safetyEngineService = {
         },
       });
     } catch (err) {
-      console.error("Warning: Failed to cache analysis result to DB:", err);
+      logger.warn(`Failed to cache analysis result for product ${product.id}:`, (err as Error).message);
     }
 
     return {

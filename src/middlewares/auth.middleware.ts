@@ -11,7 +11,7 @@ import { SafeBiteUserPayload } from "../types/express.d.js";
  */
 export const requireAuth = async (
   req: Request,
-  res: Response,
+  _res: Response,
   next: NextFunction
 ): Promise<void> => {
   const authHeader = req.headers.authorization;
@@ -52,7 +52,7 @@ export const requireAuth = async (
  */
 export const requireAdmin = async (
   req: Request,
-  res: Response,
+  _res: Response,
   next: NextFunction
 ): Promise<void> => {
   if (!req.user) {
@@ -72,7 +72,7 @@ export const requireAdmin = async (
  */
 export const optionalAuth = async (
   req: Request,
-  res: Response,
+  _res: Response,
   next: NextFunction
 ): Promise<void> => {
   const authHeader = req.headers.authorization;

@@ -204,6 +204,12 @@ function parseRateLimitDelayMs(errMsg: string, attempt: number): number {
   return errMsg.includes("429") ? 62000 : attempt * 2000;
 }
 
+function isTransientEmbeddingError(errMsg: string): boolean {
+  if (/failed \((?:400|401|403|404)\b/i.test(errMsg)) return false;
+  if (errMsg.includes("not configured") || errMsg.includes("empty input")) return false;
+  return true;
+}
+
 async function embedBatchWithRetry(texts: string[]): Promise<number[][]> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= 5; attempt++) {
@@ -211,14 +217,15 @@ async function embedBatchWithRetry(texts: string[]): Promise<number[][]> {
       return await geminiEmbeddingService.embedBatch(texts, BATCH_TIMEOUT_MS);
     } catch (error) {
       lastError = error;
-      if (attempt < 5) {
-        const msg = error instanceof Error ? error.message : String(error);
-        const delayMs = parseRateLimitDelayMs(msg, attempt);
-        console.warn(
-          `   ⚠️  Embedding batch attempt ${attempt} hit transient error (${msg.includes("429") ? "rate limit" : "timeout/network"}); retrying in ${Math.round(delayMs / 1000)}s...`
-        );
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      const msg = error instanceof Error ? error.message : String(error);
+      if (!isTransientEmbeddingError(msg) || attempt >= 5) {
+        throw error;
       }
+      const delayMs = parseRateLimitDelayMs(msg, attempt);
+      console.warn(
+        `   ⚠️  Embedding batch attempt ${attempt} hit transient error (${msg.includes("429") ? "rate limit" : "timeout/network"}); retrying in ${Math.round(delayMs / 1000)}s...`
+      );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
   }
   throw lastError;

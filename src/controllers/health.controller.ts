@@ -4,7 +4,7 @@ import { prisma } from "../config/prisma.js";
 /**
  * Basic liveness probe.
  */
-export const getHealth = (req: Request, res: Response): void => {
+export const getHealth = (_req: Request, res: Response): void => {
   res.status(200).json({
     success: true,
     status: "healthy",
@@ -17,7 +17,7 @@ export const getHealth = (req: Request, res: Response): void => {
 /**
  * Deep readiness probe verifying PostgreSQL and pgvector connectivity.
  */
-export const getReadiness = async (req: Request, res: Response): Promise<void> => {
+export const getReadiness = async (_req: Request, res: Response): Promise<void> => {
   try {
     // Verify PostgreSQL database connectivity
     await prisma.$queryRaw`SELECT 1`;
