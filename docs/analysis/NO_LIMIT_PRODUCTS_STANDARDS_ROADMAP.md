@@ -4,9 +4,9 @@
 **Updated On:** 2026-11-19T10:24:17.617Z  
 **Target Audience:** Engineering, Food Safety Regulatory Researchers, LLM Prompters (ChatGPT / Claude)  
 **Associated Files:**
-- **Excel Master Workbook:** [SafeBite_NO_LIMIT_Products_For_Standards_Lookup.xlsx](file:///d:/Desktop%20Folders/Run%20Codes/SafeBite-Backend/SafeBite_NO_LIMIT_Products_For_Standards_Lookup.xlsx)
-- **Claude / ChatGPT Lookup CSV Template:** [SafeBite_Claude_Standards_Lookup_Template.csv](file:///d:/Desktop%20Folders/Run%20Codes/SafeBite-Backend/SafeBite_Claude_Standards_Lookup_Template.csv)
-- **Gaps Summary CSV:** [SafeBite_NO_LIMIT_Gaps_Summary.csv](file:///d:/Desktop%20Folders/Run%20Codes/SafeBite-Backend/SafeBite_NO_LIMIT_Gaps_Summary.csv)
+- **Excel Master Workbook:** [SafeBite_NO_LIMIT_Products_For_Standards_Lookup.xlsx](file:///d:/Desktop%20Folders/Run%20Codes/SafeBite-Backend/docs/analysis/SafeBite_NO_LIMIT_Products_For_Standards_Lookup.xlsx)
+- **Claude / ChatGPT Lookup CSV Template:** [SafeBite_Claude_Standards_Lookup_Template.csv](file:///d:/Desktop%20Folders/Run%20Codes/SafeBite-Backend/docs/analysis/SafeBite_Claude_Standards_Lookup_Template.csv)
+- **Gaps Summary CSV:** [SafeBite_NO_LIMIT_Gaps_Summary.csv](file:///d:/Desktop%20Folders/Run%20Codes/SafeBite-Backend/docs/analysis/SafeBite_NO_LIMIT_Gaps_Summary.csv)
 
 ---
 
@@ -51,7 +51,7 @@ The table below catalogs the **32 remaining gaps** in descending order of affect
 | 9 | **Chocolates & Confectionery** | `CHROMIUM` | **29** | **0** | 29 | 0.005 - 0.28 (avg 0.0368) | `mg/kg` (mass) | PSQCA / Codex CXS 193 / EU 2023/915: Search Codex CXS 193 or EU 2023/915 total Cr or Cr(VI); WHO Guidelines for Drinking Water (0.05 mg/L); or Indian FSSAI. |
 | 10 | **Processed Fruit & Sauces** | `COBALT` | **28** | **7** | 29 | 0.032 - 48.42 (avg 5.2653) | `mg/kg` (mass) | PSQCA / Codex CXS 193 / EU 2023/915: Cobalt is rarely statutory in Codex; check EU EFSA / US ATSDR guidance or Russian SanPiN 2.3.2.1078-01 (often 0.5 - 1.0 mg/kg). |
 | 11 | **Honey & Sweeteners** | `COBALT` | **26** | **0** | 29 | 0.00013 - 0.23 (avg 0.0311) | `mg/kg` (mass) | PSQCA / Codex CXS 193 / EU 2023/915: Cobalt is rarely statutory in Codex; check EU EFSA / US ATSDR guidance or Russian SanPiN 2.3.2.1078-01 (often 0.5 - 1.0 mg/kg). |
-| 12 | **Honey & Sweeteners** | `CADMIUM` | **26** | **0** | 29 | 0.00011 - 0.38 (avg 0.0416) | `mg/kg` (mass) | PSQCA / Codex CXS 193 / EU 2023/915: Check Codex CXS 193 (0.1 - 0.2 mg/kg for cereal grains/bakery) or EU 2023/915 Section 3.2. |
+| 12 | **Honey & Sweeteners** | `CADMIUM` | **26** | **0** | 29 | 0.00011 - 0.38 (avg 0.0416) | `mg/kg` (mass) | PSQCA / Codex CXS 193 / EU 2023/915: Check PS 1934 (Honey), Codex CXS 12-1981 / CXS 193-1995 (honey & sweeteners contaminants), or EU 2023/915 Section 3.2 (verify whether honey/sweeteners carry any statutory Cd ML). |
 | 13 | **Packaged Liquid Milk** | `COPPER` | **20** | **5** | 20 | 0.1037 - 0.5717 (avg 0.3121) | `mg/kg, mg/L` (mass, volume) | PSQCA / Codex CXS 193 / EU 2023/915: Check PSQCA standards (PS 516, PS 383, PS 5344), Codex Alimentarius commodity standards, or FSSAI limits (often 5.0 to 15.0 mg/kg). |
 | 14 | **Spices & Condiments** | `COBALT` | **16** | **0** | 16 | 0.05 - 1.529 (avg 0.1911) | `mg/kg` (mass) | PSQCA / Codex CXS 193 / EU 2023/915: Cobalt is rarely statutory in Codex; check EU EFSA / US ATSDR guidance or Russian SanPiN 2.3.2.1078-01 (often 0.5 - 1.0 mg/kg). |
 | 15 | **Pulses & Lentils** | `COBALT` | **13** | **0** | 13 | 0.62 - 0.71 (avg 0.6554) | `mg/kg` (mass) | PSQCA / Codex CXS 193 / EU 2023/915: Cobalt is rarely statutory in Codex; check EU EFSA / US ATSDR guidance or Russian SanPiN 2.3.2.1078-01 (often 0.5 - 1.0 mg/kg). |
@@ -82,62 +82,98 @@ The table below catalogs the **32 remaining gaps** in descending order of affect
 - **Tested Contaminants:** Chromium (41 products) and Cobalt (44 products).
 - **Action:** Check **PS 520** (Pickles in Oil/Vinegar) or Codex **CXS 260-2007**.
 
-### 3.2 Carbonated Beverages & Juices (26 Blocked Products)
-- **Affected SKUs:** 26 commercial juices and drinks (`JU1`, `JU15`, `JU19`, `FRU-*`).
+### 3.2 Carbonated Beverages & Juices (27 Blocked Products)
+- **Affected SKUs:** 27 blocked juices and drinks (`JU1`, `JU15`, `JU19`, `FRU-*`, etc.; `26` blocked on Chromium, `21` on Cobalt, with `1` SKU blocked on Cobalt alone).
 - **Tested Contaminants:** Chromium (57 products affected) and Cobalt (34 products affected).
 - **Action:** Check **PS 1654** (Carbonated Beverages), **PS 516** (Fruit Juices), or Codex **CXS 247-2005**.
 
 ### 3.3 Packaged Liquid Milk (12 Blocked Products)
 - **Affected SKUs:** 12 packaged milks (Nestle MilkPak, Olpers, Nurpur).
-- **Tested Contaminants:** Copper (20 products affected, 12 blocked) and Chromium (10 products affected).
-- **Action:** Check **PS 5344-2022** chemical composition and heavy metal tables.
+- **Tested Contaminants:** Copper (20 products affected, 5 blocked directly) and Chromium (10 products affected, 10 blocked).
+- **Action:** Check **PS 5344-2022** chemical composition and heavy metal tables, and Codex Dairy Standards (**CXS 207-1999**).
 
 ### 3.4 Biscuits & Cookies (12 Blocked Products)
 - **Affected SKUs:** 12 Russian rusk benchmark samples (`RSK-01` through `RSK-12`).
 - **Tested Contaminants:** Copper (Cu).
-- **Action:** Check **PS 383** (Biscuits) or UK/FSSAI bakery limits ($15.0\text{ mg/kg}$).
+- **Action:** Check **PS 383** (Biscuits) or verified international bakery limits (if statutory in PSQCA/Codex/EU; otherwise note under advisory jurisdictions).
+
+### 3.5 Remaining Blocked Categories (13 Blocked Products)
+- **Processed Fruit & Sauces (7 Blocked Products):** Chromium (`3` blocked), Cobalt (`7` blocked).
+- **Packaged Tea & Coffee (4 Blocked Products):** Cobalt (`4` blocked), Copper (`4` blocked). Check **PS 493** (Black/Green Tea) and Codex tea/spice contaminant texts.
+- **Spices & Condiments (1 Blocked Product):** Chromium (`1` blocked).
+- **Infant Formula & Baby Foods (1 Blocked Product):** Copper (`1` blocked). Check **PS 1688** and Codex **CXS 72-1981** / **EU 2023/915**.
 
 ---
 
 ## 4. Master Prompt for ChatGPT Gazette & Standards Retrieval
 
+> **How to use:** Upload [SafeBite_NO_LIMIT_Products_For_Standards_Lookup.xlsx](file:///d:/Desktop%20Folders/Run%20Codes/SafeBite-Backend/docs/analysis/SafeBite_NO_LIMIT_Products_For_Standards_Lookup.xlsx) (or [SafeBite_Claude_Standards_Lookup_Template.csv](file:///d:/Desktop%20Folders/Run%20Codes/SafeBite-Backend/docs/analysis/SafeBite_Claude_Standards_Lookup_Template.csv)) to ChatGPT alongside this prompt.
+
 ```markdown
 You are a Senior Regulatory Food Safety Officer and Toxicologist. I am building "SafeBite", an evidence-based food safety grading platform that evaluates packaged foods and agricultural commodities in Pakistan against statutory maximum limits (MLs).
 
-I need you to search official regulatory gazettes, statutory regulatory orders (SROs), technical committee publications, and commodity standards to find heavy metal and trace element limits for the specific Pakistani national (PSQCA) and international (Codex Alimentarius) standards listed below.
+Attached is our current `NO_LIMIT` regulatory gaps workbook (`SafeBite_NO_LIMIT_Products_For_Standards_Lookup.xlsx`) covering 32 category × contaminant gaps across `CHROMIUM`, `COBALT`, `COPPER`, and `CADMIUM`.
+
+### STRICT VERIFICATION & ANTI-HALLUCINATION RULES
+1. **Never estimate, guess, interpolate, or extrapolate a regulatory limit.** Many PSQCA standards are not publicly indexed in full text. If you cannot verify an exact maximum limit from an official primary regulatory text, set `"verificationStatus": "UNVERIFIED_IN_PUBLIC_TEXT"` (and `"limitValue": null`) — do NOT fabricate a clause or number.
+2. **Schema authority constraint:** SafeBite's core `StandardAuthority` enum currently supports ONLY `"PSQCA"`, `"CODEX"`, and `"EU"` (`EU 2023/915`).
+   - Put verified `"PSQCA"`, `"CODEX"`, and `"EU"` statutory limits in `"verifiedStandards"`.
+   - If PSQCA/Codex/EU have **no statutory ML** (common for `COBALT` and `CHROMIUM` in solid foods), explicitly report `"NO_STATUTORY_ML"` and place any verified secondary limits from other official bodies (e.g., `FSSAI`, `WHO` Drinking Water Guidelines, `SanPiN`, `EFSA` health-based guidance values) in a separate `"advisoryOrOtherJurisdictions"` array.
+3. **Preserve exact Category IDs & Units:** Use the exact `Category_ID` and `Category_Name` from the attached workbook, report the original standard's `limitValue`, `unit` (`"mg/kg"` or `"mg/L"`), and `basis` (`"wet_mass"`, `"dry_mass"`, `"mass"`, or `"volume"`), and flag any unit/basis mismatch with our lab measurements.
 
 ### PART 1: PSQCA Gazette & National Standards Verification (Pakistan)
-1. PS 1654 (Carbonated Beverages / Soft Drinks): Heavy metal table (Copper, Chromium, Lead).
-2. PS 5344 (Packaged Liquid Milk / UHT): Chemical composition & heavy metal tolerances (Copper, Chromium).
-3. PS 383 (Biscuits & Baked Goods): Limits for Copper (Cu) or Cadmium (Cd).
-4. PS 520 (Pickles & Canned Vegetables): Limits for Copper, Chromium, Cobalt.
-5. PS 493 (Black Tea / Green Tea): Limits for Copper, Lead, Cadmium.
-6. PS 1688 (Infant Formula): Contaminants table (Lead, Cadmium, Copper).
-7. PS 1934 (Honey): Purity & heavy metal specifications.
+1. PS 1654 (Carbonated Beverages / Soft Drinks): Heavy metal table (`COPPER`, `CHROMIUM`, `LEAD`, `CADMIUM`).
+2. PS 5344-2022 (Packaged Liquid Milk / UHT): Chemical composition & heavy metal tolerances (`COPPER`, `CHROMIUM`).
+3. PS 383 (Biscuits & Baked Goods): Heavy metal limits (`COPPER`, `CADMIUM`).
+4. PS 520 (Pickles & Canned Vegetables): Heavy metal limits (`COPPER`, `CHROMIUM`, `COBALT`).
+5. PS 493 (Black Tea / Green Tea): Heavy metal limits (`COPPER`, `CHROMIUM`, `COBALT`).
+6. PS 1688 (Infant Formula): Contaminants table (`COPPER`, `LEAD`, `CADMIUM`).
+7. PS 1934 (Honey): Purity & heavy metal specifications (`CADMIUM`, `COBALT`, `LEAD`).
 
-### PART 2: Codex Commodity Standards
-1. CXS 247-2005 (Fruit Juices & Nectars): Section 3.4 Contaminants.
-2. CXS 260-2007 (Pickled Fruits and Vegetables): Section 3.3 Contaminants.
-3. Codex Stan 207-1999 & Dairy Standards: Heavy metal limits for milk.
+### PART 2: Codex Alimentarius & EU 2023/915 Fallbacks
+1. CXS 193-1995 (General Standard for Contaminants and Toxins in Food and Feed): Check all remaining gaps in `Standards_Gaps_Summary`.
+2. CXS 247-2005 (Fruit Juices & Nectars) — Section 3.4 Contaminants (`COPPER`, `CHROMIUM`, `COBALT`).
+3. CXS 260-2007 (Pickled Fruits and Vegetables) — Section 3.3 Contaminants (`COPPER`, `CHROMIUM`, `COBALT`).
+4. CXS 207-1999 / CXS 72-1981 (Milk Powders / Infant Formula) — Contaminants sections.
+5. CXS 12-1981 (Standard for Honey) & EU Regulation (EU) 2023/915 (as amended): Verify whether any ML exists for `CADMIUM` in honey/sweeteners, or `COPPER`/`CHROMIUM`/`COBALT` across the 32 listed matrices.
 
-### Output JSON Format:
-[
-  {
-    "authority": "PSQCA", 
-    "standardCode": "PS 516-1997",
-    "version": "1997",
-    "contaminant": "COPPER",
-    "categoryName": "Carbonated Beverages & Juices",
-    "productMatrix": "Fruit Juices",
-    "limitValue": 5.0,
-    "unit": "mg/kg",
-    "basis": "mass",
-    "referenceRole": "PRIMARY_NATIONAL",
-    "clauseOrTable": "Table 2, Clause 4.3",
-    "notes": "Mandatory national maximum limit in Pakistan.",
-    "sourceUrl": "https://psqca.com.pk"
-  }
-]
+### Required JSON Output Structure:
+{
+  "verifiedStandards": [
+    {
+      "authority": "PSQCA | CODEX | EU",
+      "standardCode": "PS 516-1997",
+      "version": "1997",
+      "contaminant": "COPPER",
+      "categoryId": "<exact Category_ID from workbook>",
+      "categoryName": "Carbonated Beverages & Juices",
+      "productMatrix": "Fruit Juices",
+      "limitValue": 5.0,
+      "unit": "mg/kg",
+      "basis": "mass",
+      "referenceRole": "PRIMARY_NATIONAL | INTERNATIONAL_FALLBACK | SECONDARY_COMPARISON",
+      "verificationStatus": "VERIFIED | UNVERIFIED_IN_PUBLIC_TEXT | NO_STATUTORY_ML",
+      "clauseOrTable": "Table 2, Clause 4.3",
+      "notes": "Exact applicability condition (e.g., wet vs. dry basis, fruit juice only).",
+      "sourceUrl": "https://..."
+    }
+  ],
+  "advisoryOrOtherJurisdictions": [
+    {
+      "authority": "FSSAI | WHO | EFSA | SanPiN",
+      "standardCode": "...",
+      "contaminant": "CHROMIUM | COBALT | COPPER | CADMIUM",
+      "categoryId": "<exact Category_ID from workbook>",
+      "categoryName": "...",
+      "limitValue": 0.0,
+      "unit": "mg/kg",
+      "basis": "mass",
+      "clauseOrTable": "...",
+      "notes": "...",
+      "sourceUrl": "https://..."
+    }
+  ]
+}
 ```
 
 ---
@@ -147,3 +183,17 @@ I need you to search official regulatory gazettes, statutory regulatory orders (
    - Ingest FSSAI standard for Tea Copper ($150\text{ mg/kg}$) once the `StandardAuthority` enum is expanded to include `FSSAI`.
 2. **Arsenic & Mercury Evaluation:**
    - Decided: Do NOT add reference standards or product linkages for Arsenic and Mercury at this stage. Research papers 1–38 did not extract lab data for these elements. Retain schema support for future literature ingestion.
+
+---
+
+## 6. Pass 2 Public-Text Regulatory Audit Results (`2026-11-29`)
+
+**Source Deliverable Directory:** [`docs/analysis/ChatGPT/`](file:///d:/Desktop%20Folders/Run%20Codes/SafeBite-Backend/docs/analysis/ChatGPT/SafeBite_NO_LIMIT_Regulatory_Research_Report.md)
+
+- **Seed Action Taken:** **`0` new rows inserted into `reference_standards`**. All `96` authority-by-gap records in `SafeBite_NO_LIMIT_Regulatory_Research_Results.json` carry `limitValue: null` (`ReferenceStandard.limitValue` is non-nullable `Float` in Prisma, and storing `0` or advisory thresholds would corrupt CLR math).
+- **Verified Statutory Breakdown (`96` records across `32` gaps):**
+  - **Codex (`CXS 193-1995`, `CXS 247-2005`, `CXS 260-2007`, `CXS 12-1981`):** `32` `NO_STATUTORY_ML` (no Cr or Co MLs; Cu excluded where quality-only; honey table is Lead, not Cadmium).
+  - **EU (`Regulation (EU) 2023/915`, consolidated `19-08-2026`):** `32` `NO_STATUTORY_ML` (no Cr, Co, or Cu food MLs; honey entry is Lead, not Cadmium).
+  - **PSQCA:** `3` confirmed `NO_STATUTORY_ML` (`PS 5344-2022` Milk for Cu & Cr; `PS 383/SARS 0006-2023` Biscuits for Cu) + `29` `UNVERIFIED_IN_PUBLIC_TEXT` requiring controlled/offline PSQCA documents or provincial SROs (plus splitting mixed categories such as `PS 1654-2019` carbonated drinks vs. juices and `PS 520-2013` pickles vs. canned vegetables). Note: `PS 1688-2008` Cu/Cr entries are nutritional specs, not contaminant MLs.
+- **Advisory / Non-Schema Records Kept Separate ([`SafeBite_NO_LIMIT_Advisory_Values.csv`](file:///d:/Desktop%20Folders/Run%20Codes/SafeBite-Backend/docs/analysis/ChatGPT/SafeBite_NO_LIMIT_Advisory_Values.csv)):**
+  - `FSSAI` Tea Copper (`150 mg/kg`), `FSSAI` Coffee beans / dried or roasted chicory Copper (`30 mg/kg`), and `WHO` Drinking-water Total Chromium (`0.05 mg/L`) — excluded from `reference_standards` grading.
