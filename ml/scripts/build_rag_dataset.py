@@ -53,6 +53,33 @@ def fmt_num(val: float | int | None, digits: int = 4) -> str:
     return text if text else "0"
 
 
+def clean_text(val: str | None) -> str:
+    """Normalizes minor DB punctuation artifacts such as stray '..' without altering ellipses."""
+    if not val:
+        return ""
+    return re.sub(r"(?<!\.)\.\.(?!\.)", ".", val).strip()
+
+
+def brand_display(p: dict) -> str:
+    """Formats product name + brand without duplicating brand substrings like 'Qarshi Qarshi Honey'."""
+    name = p["name"]
+    brand = (p.get("brand") or "").strip()
+    if not brand or brand.lower() in name.lower():
+        return name
+    return f"{brand} {name}"
+
+
+def format_barcodes(p: dict) -> tuple[str, str]:
+    primary = p.get("primaryBarcode") or "None"
+    barcodes = p.get("barcodes") or []
+    if not barcodes:
+        return primary, "None (unbarcoded / research)"
+    shown = ", ".join(barcodes[:5])
+    if len(barcodes) > 5:
+        shown += f" (+{len(barcodes) - 5} more)"
+    return primary, shown
+
+
 def format_product_context(p: dict, sources_by_id: dict, standards_by_id: dict) -> tuple[str, set[str]]:
     """Formats a canonical product context block and returns (block_text, valid_citation_tags)."""
     valid_tags: set[str] = set()
@@ -65,10 +92,15 @@ def format_product_context(p: dict, sources_by_id: dict, standards_by_id: dict) 
     max_clr_str = fmt_num(a["maxClr"], 4) if a["maxClr"] is not None else "N/A"
     driver = a["highestContaminant"] or "None"
     reason = a["reasonCode"] or "None"
+    primary_bc, all_bc = format_barcodes(p)
+
+    # Index raw measurements by contaminant for optional LOD/range context
+    meas_by_contam = {m["contaminant"]: m for m in (p.get("measurements") or [])}
 
     lines = [
         f"{prod_tag} Name: {p['name']} | Brand: {p['brand']} | Category: {p['categoryName']} | "
         f"ProductType: {p['productType']} | Package: {p['packageSize'] or 'unspecified'} | "
+        f"PrimaryBarcode: {primary_bc} | Barcodes: {all_bc} | "
         f"RuleVersion: {a['ruleVersion']} | Grade: {grade_str} | GradeEligible: {a['gradeEligible']} | "
         f"OverallStatus: {a['statusText']} | ReasonCode: {reason} | CCI: {cci_str} | "
         f"MaxCLR: {max_clr_str} (Driver: {driver}) | EligibleMetals: {a['eligibleCount']} | TestedMetals: {a['testedCount']}"
@@ -86,11 +118,15 @@ def format_product_context(p: dict, sources_by_id: dict, standards_by_id: dict) 
         ev = c["evidenceLevel"] or "None"
         val = c.get("measuredConcentration")
         unit = c.get("unit") or ""
+        raw_m = meas_by_contam.get(metal)
 
         if val is not None:
             conc_desc = f"{fmt_num(val, 4)} {unit}".strip()
         elif rc == "BELOW_LOD":
-            conc_desc = f"Below Limit of Detection (BELOW_LOD {unit})".strip()
+            lod_hint = f", LOD={fmt_num(raw_m['rawLOD'], 4)}" if raw_m and raw_m.get("rawLOD") is not None else ""
+            conc_desc = f"Below Limit of Detection (BELOW_LOD {unit}{lod_hint})".strip()
+        elif rc == "RANGE_VALUE":
+            conc_desc = f"Range-only report (RANGE_VALUE {unit}, no standalone mean)".strip()
         elif st == "Not Tested":
             conc_desc = "Not Tested"
         else:
@@ -110,6 +146,20 @@ def format_product_context(p: dict, sources_by_id: dict, standards_by_id: dict) 
                 ref_std_cards[sel_ext] = standards_by_id[sel_ext]
         else:
             ref_part = "Limit=None"
+
+        sec_ext = c.get("secondaryReferenceExternalId")
+        sec_obj = c.get("secondaryReference")
+        if sec_ext and sec_obj and sec_obj.get("reference"):
+            sec_ref = sec_obj["reference"]
+            sec_tag = f"[SRC:STANDARD:{sec_ext}]"
+            valid_tags.add(sec_tag)
+            sec_clr = fmt_num(sec_obj.get("clr"), 4) if sec_obj.get("clr") is not None else "N/A"
+            ref_part += (
+                f" | SecondaryLimit={fmt_num(sec_ref['limitValue'], 4)} {sec_ref['unit']} "
+                f"({sec_ref['authority']} {sec_ref['standardCode']}, CLR={sec_clr}, {sec_obj.get('statusText')}) {sec_tag}"
+            )
+            if sec_ext in standards_by_id:
+                ref_std_cards[sec_ext] = standards_by_id[sec_ext]
 
         study_ids = c.get("sourceExternalIds") or []
         study_tags = []
@@ -140,8 +190,8 @@ def format_product_context(p: dict, sources_by_id: dict, standards_by_id: dict) 
         valid_tags.add(st_tag)
         cite = f"DOI: {src['doi']}" if src.get("doi") else f"URL: {src['url']}"
         lines.append(
-            f"{st_tag} \"{src['title']}\" ({src['publicationYear']}) | Authors={src['authors']} | "
-            f"Location={src['location']} | n={src['sampleSize']} | Method={src['methodology']} | {cite}"
+            f"{st_tag} \"{clean_text(src['title'])}\" ({src['publicationYear']}) | Authors={src['authors']} | "
+            f"Location={src['location']} | n={src['sampleSize']} | Method={clean_text(src['methodology'])} | {cite}"
         )
 
     return "\n".join(lines), valid_tags
@@ -149,13 +199,13 @@ def format_product_context(p: dict, sources_by_id: dict, standards_by_id: dict) 
 
 def format_policy_card(doc: dict) -> tuple[str, str]:
     tag = f"[SRC:POLICY:{doc['sourceRecordId']}]"
-    return f"{tag} {doc['title']}: {doc['content']}", tag
+    return f"{tag} {clean_text(doc['title'])}: {clean_text(doc['content'])}", tag
 
 
 def format_guidance_card(g: dict) -> tuple[str, str]:
     tag = f"[SRC:POLICY:GUIDANCE:{g['clrBand']}]"
     return (
-        f"{tag} CLR_Band={g['clrBand']} | Guidance: {g['guidanceText']} | Citation: {g['sourceCitation']}",
+        f"{tag} CLR_Band={g['clrBand']} | Guidance: {clean_text(g['guidanceText'])} | Citation: {g['sourceCitation']}",
         tag,
     )
 
@@ -164,7 +214,7 @@ def format_health_card(h: dict) -> tuple[str, str]:
     tag = f"[SRC:HEALTH:{h['contaminant']}:{h['tag']}]"
     return (
         f"{tag} Contaminant={h['contaminant']} | Profile={h['tag']} | Strength={h['evidenceStrength']} | "
-        f"{h['summary']} | Source: {h['sourceCitation']}",
+        f"{clean_text(h['summary'])} | Source: {h['sourceCitation']}",
         tag,
     )
 
@@ -183,24 +233,39 @@ def guidance_band_for_product(p: dict) -> str:
     return "BELOW_LIMIT"
 
 
-def build_product_answer(p: dict, include_guidance: dict | None = None) -> str:
+def build_product_answer(p: dict, include_guidance: dict | None = None, include_barcode: bool = False) -> str:
     a = p["analysis"]
     prod_tag = f"[SRC:PRODUCT:{p['productCode']}]"
     parts: list[str] = []
+    primary_bc, all_bc = format_barcodes(p)
+    if include_barcode:
+        if primary_bc == "None" and "unbarcoded" in all_bc:
+            bc_clause = f" Barcode status: No barcode recorded (`{p['productType']}` item)."
+        else:
+            bc_clause = f" Primary barcode: `{primary_bc}`; recorded barcodes: {all_bc}."
+    else:
+        bc_clause = ""
 
     if a["gradeEligible"] and a["grade"]:
         driver_phrase = f", driven primarily by {a['highestContaminant']}" if a["highestContaminant"] else ""
+        if a["eligibleCount"] >= 2:
+            elig_phrase = f"across {a['eligibleCount']} eligible tested metal(s)"
+        else:
+            elig_phrase = (
+                f"triggered by SafeBite's safety override (CLR > 1.00 across {a['testedCount']} tested metal(s); "
+                f"eligible metal count: {a['eligibleCount']})"
+            )
         parts.append(
-            f"**{p['name']}** ({p['brand']}, category *{p['categoryName']}*, `{p['productType']}`) "
+            f"**{p['name']}** (brand: {p['brand']}, category *{p['categoryName']}*, `{p['productType']}`) "
             f"holds Decision-Support **Grade {a['grade']}** (`{a['statusText']}`) under SafeBite rule v{a['ruleVersion']}, "
-            f"with a Cumulative Contamination Index (CCI) of `{fmt_num(a['cci'], 4)}` and max CLR of `{fmt_num(a['maxClr'], 4)}`{driver_phrase} across "
-            f"{a['eligibleCount']} eligible tested metal(s) {prod_tag}."
+            f"with a Cumulative Contamination Index (CCI) of `{fmt_num(a['cci'], 4)}` and max CLR of `{fmt_num(a['maxClr'], 4)}`{driver_phrase} "
+            f"{elig_phrase} {prod_tag}.{bc_clause}"
         )
     else:
         parts.append(
-            f"**{p['name']}** ({p['brand']}, category *{p['categoryName']}*, `{p['productType']}`) "
+            f"**{p['name']}** (brand: {p['brand']}, category *{p['categoryName']}*, `{p['productType']}`) "
             f"cannot be assigned an A–F Safety Grade and has overall status **\"{a['statusText']}\"** "
-            f"(reason code `{a['reasonCode']}`, eligible metals: {a['eligibleCount']}, tested metals: {a['testedCount']}) {prod_tag}."
+            f"(reason code `{a['reasonCode']}`, eligible metals: {a['eligibleCount']}, tested metals: {a['testedCount']}) {prod_tag}.{bc_clause}"
         )
 
     bullet_lines: list[str] = []
@@ -212,6 +277,8 @@ def build_product_answer(p: dict, include_guidance: dict | None = None) -> str:
         sel_ext = c.get("selectedReferenceExternalId")
         sel_ref = c.get("selectedReference")
         std_cite = f"[SRC:STANDARD:{sel_ext}]" if sel_ext else ""
+        sec_ext = c.get("secondaryReferenceExternalId")
+        sec_obj = c.get("secondaryReference")
 
         if st == "Not Tested":
             lim_note = f" (limit defined in {std_cite}, but untested)" if std_cite else ""
@@ -224,6 +291,8 @@ def build_product_answer(p: dict, include_guidance: dict | None = None) -> str:
                 val_str = f"`{fmt_num(c['measuredConcentration'], 4)} {c['unit']}`"
             elif rc == "BELOW_LOD":
                 val_str = "below the analytical limit of detection (`BELOW_LOD`)"
+            elif rc == "RANGE_VALUE":
+                val_str = "reported only as a concentration range (`RANGE_VALUE`)"
             else:
                 val_str = "reported without a standalone mean value"
 
@@ -244,17 +313,26 @@ def build_product_answer(p: dict, include_guidance: dict | None = None) -> str:
                     else "applicable limit"
                 )
                 clr_str = fmt_num(c["clr"], 4) if c.get("clr") is not None else "N/A"
-                lod_note = " (evaluated via `BELOW_LOD`)" if rc == "BELOW_LOD" else ""
+                rc_note = f" (evaluated via `{rc}`)" if rc in ("BELOW_LOD", "NOT_PRODUCT_SPECIFIC") else ""
+                sec_note = ""
+                if sec_ext and sec_obj and sec_obj.get("reference"):
+                    sref = sec_obj["reference"]
+                    sclr = fmt_num(sec_obj.get("clr"), 4) if sec_obj.get("clr") is not None else "N/A"
+                    sec_note = (
+                        f"; secondary comparison {sref['authority']} {sref['standardCode']} "
+                        f"({fmt_num(sref['limitValue'], 4)} {sref['unit']}, CLR `{sclr}`, **{sec_obj.get('statusText')}**) "
+                        f"[SRC:STANDARD:{sec_ext}]"
+                    )
                 bullet_lines.append(
-                    f"- **{c['contaminantName']} ({c['contaminantSymbol']})**: {val_str}{lod_note} vs. "
-                    f"{limit_str} -> CLR `{clr_str}` (**{st}**, `{ev}`) {std_cite} {study_tags}."
+                    f"- **{c['contaminantName']} ({c['contaminantSymbol']})**: {val_str}{rc_note} vs. "
+                    f"{limit_str} -> CLR `{clr_str}` (**{st}**, `{ev}`) {std_cite}{sec_note} {study_tags}."
                 )
 
     parts.append("\n".join(bullet_lines))
 
     if include_guidance is not None:
         g_tag = f"[SRC:POLICY:GUIDANCE:{include_guidance['clrBand']}]"
-        parts.append(f"**Exposure Guidance ({include_guidance['clrBand']}):** {include_guidance['guidanceText']} {g_tag}")
+        parts.append(f"**Exposure Guidance ({include_guidance['clrBand']}):** {clean_text(include_guidance['guidanceText'])} {g_tag}")
 
     parts.append(
         "*Note (Rule GR-04): SafeBite reports published lab-concentration comparisons against regulatory limits, "
@@ -330,27 +408,30 @@ def main() -> None:
     graded_products = [p for p in products if p["analysis"]["gradeEligible"] and p["analysis"]["grade"]]
     single_q_templates = [
         lambda p: f"What is SafeBite's safety analysis and grade for {p['name']} ({p['productCode']})?",
-        lambda p: f"Explain the heavy-metal test results and CLR breakdown for {p['brand']} {p['name']}.",
-        lambda p: f"Does {p['name']} by {p['brand']} ({p['productCode']}) exceed any PSQCA, Codex, or EU limits?",
+        lambda p: f"Explain the heavy-metal test results and CLR breakdown for {brand_display(p)}.",
+        lambda p: f"Does {brand_display(p)} ({p['productCode']}) exceed any PSQCA, Codex, or EU limits?",
         lambda p: f"Summarize the metal concentrations and regulatory findings for {p['productCode']} ({p['name']}).",
     ]
-    # Include all consumer-facing graded products + sampled RESEARCH graded products
     consumer_graded = [p for p in graded_products if p["productType"] != "RESEARCH"]
     research_graded = [p for p in graded_products if p["productType"] == "RESEARCH"]
     rng.shuffle(research_graded)
-    selected_single = consumer_graded + research_graded[:155]
+    selected_single = consumer_graded + research_graded[:150]
 
     for idx, p in enumerate(selected_single):
         ctx_text, valid_tags = format_product_context(p, sources_by_id, standards_by_id)
         band = guidance_band_for_product(p)
         g_card, g_tag = format_guidance_card(guidance_by_band[band])
         valid_tags.add(g_tag)
-        # Attach guidance every 2nd product so model learns both concise and guidance-paired answers
         include_g = guidance_by_band[band] if idx % 2 == 0 else None
         ctx_list = [ctx_text, g_card] if include_g else [ctx_text]
 
-        q_text = single_q_templates[idx % len(single_q_templates)](p)
-        ans_text = build_product_answer(p, include_guidance=include_g)
+        # Periodically include brand + barcode verification prompts
+        if idx % 20 == 5:
+            q_text = f"What are the brand, barcode status, and SafeBite safety grade for {p['name']} ({p['productCode']})?"
+            ans_text = build_product_answer(p, include_guidance=include_g, include_barcode=True)
+        else:
+            q_text = single_q_templates[idx % len(single_q_templates)](p)
+            ans_text = build_product_answer(p, include_guidance=include_g)
         examples.append(
             make_example(next_id(), "SINGLE_PRODUCT_SAFETY", prod_group_key(p), ctx_list, q_text, ans_text, valid_tags)
         )
@@ -362,6 +443,9 @@ def main() -> None:
     below_lod_products = [
         p for p in products if any(c["reasonCode"] == "BELOW_LOD" for c in p["analysis"]["clrBreakdown"])
     ]
+    range_val_products = [
+        p for p in products if any(c["reasonCode"] == "RANGE_VALUE" for c in p["analysis"]["clrBreakdown"])
+    ]
     no_limit_products = [
         p for p in products if any(c["reasonCode"] == "NO_LIMIT" for c in p["analysis"]["clrBreakdown"])
     ]
@@ -370,7 +454,7 @@ def main() -> None:
     ]
 
     rng.shuffle(insufficient_products)
-    for idx, p in enumerate(insufficient_products[:120]):
+    for idx, p in enumerate(insufficient_products[:110]):
         ctx_text, valid_tags = format_product_context(p, sources_by_id, standards_by_id)
         p_card, p_tag = format_policy_card(policy_by_id["METH-ELIGIBILITY-MIN"])
         g_card, g_tag = format_guidance_card(guidance_by_band["INSUFFICIENT_DATA"])
@@ -380,12 +464,14 @@ def main() -> None:
         q_choices = [
             f"Why does {p['name']} ({p['productCode']}) show Insufficient Data instead of a letter grade?",
             f"Does {p['productCode']} ({p['name']}) mean it is completely metal-free when no grade is shown?",
-            f"Explain why SafeBite blocked grading for {p['brand']} {p['name']} ({p['productCode']}).",
+            f"Explain why SafeBite blocked grading for {brand_display(p)} ({p['productCode']}).",
+            f"Check the brand, barcode status, and grading eligibility of {p['name']} ({p['productCode']}).",
         ]
         q_text = q_choices[idx % len(q_choices)]
         reason = p["analysis"]["reasonCode"]
+        include_bc = idx % len(q_choices) == 3
         ans_lines = [
-            build_product_answer(p, include_guidance=guidance_by_band["INSUFFICIENT_DATA"]),
+            build_product_answer(p, include_guidance=guidance_by_band["INSUFFICIENT_DATA"], include_barcode=include_bc),
             f"Under SafeBite eligibility rules (`{reason}`), an A–D passing grade requires at least 2 eligible "
             f"product-specific or brand-level measurements including Lead or Cadmium, unless a contaminant breaches a limit {p_tag}. "
             f"Untested metals remain labeled **Not Tested** and are never treated as zero {s_tag}.",
@@ -408,7 +494,11 @@ def main() -> None:
         valid_tags.add(lod_tag)
         lod_metals = [c for c in p["analysis"]["clrBreakdown"] if c["reasonCode"] == "BELOW_LOD"]
         metal_names = ", ".join(c["contaminantName"] for c in lod_metals)
-        q_text = f"In {p['name']} ({p['productCode']}), {metal_names} was reported below detection — does SafeBite assume it is zero?"
+        lod_qs = [
+            f"In {p['name']} ({p['productCode']}), {metal_names} was reported below detection — does SafeBite assume it is zero?",
+            f"How did SafeBite score {metal_names} under BELOW_LOD for {brand_display(p)} ({p['productCode']})?",
+        ]
+        q_text = lod_qs[idx % len(lod_qs)]
         c0 = lod_metals[0]
         sel_ext = c0.get("selectedReferenceExternalId")
         std_ref_note = f" and evaluated against [SRC:STANDARD:{sel_ext}]" if sel_ext else ""
@@ -433,20 +523,53 @@ def main() -> None:
             )
         )
 
-    for idx, p in enumerate(no_limit_products[:55]):
+    # Range-only reports (RANGE_VALUE -> Not Comparable, excluded from deterministic CLR)
+    for idx, p in enumerate(range_val_products):
+        ctx_text, valid_tags = format_product_context(p, sources_by_id, standards_by_id)
+        lod_card, lod_tag = format_policy_card(policy_by_id["METH-MISSING-DATA-LOD"])
+        st_card_rv, st_tag_rv = format_policy_card(policy_by_id["METH-STATUS-CATALOGUE"])
+        valid_tags.update({lod_tag, st_tag_rv})
+        rv_metals = [c for c in p["analysis"]["clrBreakdown"] if c["reasonCode"] == "RANGE_VALUE"]
+        metal_names = ", ".join(c["contaminantName"] for c in rv_metals)
+        sids = sorted({sid for c in rv_metals for sid in (c.get("sourceExternalIds") or [])})
+        src_notes = " ".join(f"[SRC:STUDY:{sid}]" for sid in sids)
+        q_text = f"Why was {metal_names} marked Not Comparable (`RANGE_VALUE`) for {brand_display(p)} ({p['productCode']})?"
+        ans = (
+            f"For **{p['name']}** ({p['productCode']}) [SRC:PRODUCT:{p['productCode']}], {metal_names} was reported in "
+            f"literature strictly as a concentration range without a standalone point estimate (`RANGE_VALUE`) {src_notes}. "
+            f"Because deterministic CLR = C / L requires a single validated concentration value, SafeBite marks range-only "
+            f"entries **\"Not Comparable\"** (`RANGE_VALUE`) and excludes them from CCI and grade calculation {st_tag_rv} {lod_tag}."
+        )
+        examples.append(
+            make_example(
+                next_id(),
+                "MISSING_DATA_NO_LIMIT_DISCLOSURE",
+                prod_group_key(p),
+                [ctx_text, lod_card, st_card_rv],
+                q_text,
+                ans,
+                valid_tags,
+            )
+        )
+
+    for idx, p in enumerate(no_limit_products[:50]):
         ctx_text, valid_tags = format_product_context(p, sources_by_id, standards_by_id)
         std_card, std_tag = format_policy_card(policy_by_id["METH-STANDARD-HIERARCHY"])
         valid_tags.add(std_tag)
         nl_metals = [c for c in p["analysis"]["clrBreakdown"] if c["reasonCode"] == "NO_LIMIT"]
         names_str = ", ".join(c["contaminantName"] for c in nl_metals)
-        q_text = f"Why did {names_str} receive 'No Applicable Limit Found' for {p['name']} ({p['productCode']})?"
+        nl_qs = [
+            f"Why did {names_str} receive 'No Applicable Limit Found' for {p['name']} ({p['productCode']})?",
+            f"How does SafeBite handle {names_str} when no PSQCA, Codex, or EU ceiling exists for {p['productCode']}?",
+        ]
+        q_text = nl_qs[idx % len(nl_qs)]
         detail_bits = []
         for c in nl_metals:
             sids = " ".join(f"[SRC:STUDY:{sid}]" for sid in (c.get("sourceExternalIds") or []))
             val_txt = (
                 f"`{fmt_num(c['measuredConcentration'], 4)} {c['unit']}`"
                 if c.get("measuredConcentration") is not None
-                else "reported below detection"
+                else "reported without a numeric ceiling match"
             )
             detail_bits.append(f"{c['contaminantName']} ({val_txt} {sids})")
         ans = (
@@ -471,7 +594,11 @@ def main() -> None:
         ctx_text, valid_tags = format_product_context(p, sources_by_id, standards_by_id)
         ev_card, ev_tag = format_policy_card(policy_by_id["METH-EVIDENCE-LEVELS"])
         valid_tags.add(ev_tag)
-        q_text = f"Why are the measurements for {p['name']} ({p['productCode']}) marked Not Comparable?"
+        cat_qs = [
+            f"Why are the measurements for {p['name']} ({p['productCode']}) marked Not Comparable?",
+            f"Can SafeBite assign a letter grade or recommend {p['name']} ({p['productCode']}) using CATEGORY_LEVEL data?",
+        ]
+        q_text = cat_qs[idx % len(cat_qs)]
         ans = (
             f"**{p['name']}** ({p['productCode']}) carries `CATEGORY_LEVEL` pooled/open-market measurements "
             f"([SRC:PRODUCT:{p['productCode']}]), so each observation is assigned **\"Not Comparable\"** (`NOT_PRODUCT_SPECIFIC`). "
@@ -502,9 +629,13 @@ def main() -> None:
             by_cat_research[p["categoryName"]].append(p)
 
     grade_order = {"A": 1, "B": 2, "C": 3, "D": 4, "F": 5}
+    comp_q_templates = [
+        lambda b, w, cat: f"Compare {w['name']} ({w['productCode']}) and {b['name']} ({b['productCode']}) in {cat}. Which has lower contamination?",
+        lambda b, w, cat: f"Between {brand_display(w)} ({w['productCode']}) and {brand_display(b)} ({b['productCode']}), which {cat} product scores safer in SafeBite?",
+        lambda b, w, cat: f"Is {b['productCode']} ({b['name']}) a lower-CCI alternative compared to {w['productCode']} ({w['name']})?",
+    ]
+    pair_counter = 0
     for cat_name, items in sorted(by_cat_graded.items()):
-        if len(items) < 2:
-            continue
         sorted_items = sorted(
             items,
             key=lambda x: (
@@ -512,71 +643,83 @@ def main() -> None:
                 x["analysis"]["cci"] if x["analysis"]["cci"] is not None else 999.0,
             ),
         )
-        # Generate diverse pairwise comparisons within the category
-        pairs = []
-        step = max(1, len(sorted_items) // 10)
-        for i in range(0, min(len(sorted_items) - 1, 14), step):
-            better = sorted_items[i]
-            worse = sorted_items[-1 - (i % max(1, len(sorted_items) // 2))]
-            if better["productCode"] != worse["productCode"]:
-                pairs.append((better, worse))
+        if len(sorted_items) >= 2:
+            pairs = []
+            step = max(1, len(sorted_items) // 10)
+            for i in range(0, min(len(sorted_items) - 1, 14), step):
+                better = sorted_items[i]
+                worse = sorted_items[-1 - (i % max(1, len(sorted_items) // 2))]
+                if better["productCode"] != worse["productCode"]:
+                    pairs.append((better, worse))
 
-        for b_prod, w_prod in pairs:
-            ctx_b, tags_b = format_product_context(b_prod, sources_by_id, standards_by_id)
-            ctx_w, tags_w = format_product_context(w_prod, sources_by_id, standards_by_id)
-            cci_card, cci_tag = format_policy_card(policy_by_id["METH-CCI-GRADES"])
-            valid_tags = tags_b | tags_w | {cci_tag}
+            for b_prod, w_prod in pairs:
+                ctx_b, tags_b = format_product_context(b_prod, sources_by_id, standards_by_id)
+                ctx_w, tags_w = format_product_context(w_prod, sources_by_id, standards_by_id)
+                cci_card, cci_tag = format_policy_card(policy_by_id["METH-CCI-GRADES"])
+                valid_tags = tags_b | tags_w | {cci_tag}
 
-            q_text = (
-                f"Compare {w_prod['name']} ({w_prod['productCode']}) and "
-                f"{b_prod['name']} ({b_prod['productCode']}) in {cat_name}. Which has lower contamination?"
-            )
-            ba, wa = b_prod["analysis"], w_prod["analysis"]
-            b_tag, w_tag = f"[SRC:PRODUCT:{b_prod['productCode']}]", f"[SRC:PRODUCT:{w_prod['productCode']}]"
-            ans = (
-                f"Comparing the two *{cat_name}* products under SafeBite rule v{ba['ruleVersion']} {cci_tag}:\n\n"
-                f"- **{b_prod['name']}** ({b_prod['brand']}, `{b_prod['productCode']}`) {b_tag}: "
-                f"Grade **{ba['grade']}** (`{ba['statusText']}`), CCI `{fmt_num(ba['cci'], 4)}`, MaxCLR `{fmt_num(ba['maxClr'], 4)}`.\n"
-                f"- **{w_prod['name']}** ({w_prod['brand']}, `{w_prod['productCode']}`) {w_tag}: "
-                f"Grade **{wa['grade']}** (`{wa['statusText']}`), CCI `{fmt_num(wa['cci'], 4)}`, MaxCLR `{fmt_num(wa['maxClr'], 4)}` "
-                f"(driver: {wa['highestContaminant'] or 'N/A'}).\n\n"
-                f"Based on published product-specific/brand-level measurements, **{b_prod['name']}** ({b_tag}) shows "
-                f"the lower Cumulative Contamination Index compared to **{w_prod['name']}** ({w_tag}). "
-                f"Both results remain concentration-comparison outputs and not personal exposure guarantees."
-            )
-            examples.append(
-                make_example(
-                    next_id(),
-                    "CROSS_BRAND_COMPARISON",
-                    prod_group_key(b_prod),
-                    [ctx_b, ctx_w, cci_card],
-                    q_text,
-                    ans,
-                    valid_tags,
+                q_text = comp_q_templates[pair_counter % len(comp_q_templates)](b_prod, w_prod, cat_name)
+                pair_counter += 1
+                ba, wa = b_prod["analysis"], w_prod["analysis"]
+                b_tag, w_tag = f"[SRC:PRODUCT:{b_prod['productCode']}]", f"[SRC:PRODUCT:{w_prod['productCode']}]"
+                ans = (
+                    f"Comparing the two *{cat_name}* products under SafeBite rule v{ba['ruleVersion']} {cci_tag}:\n\n"
+                    f"- **{b_prod['name']}** ({b_prod['brand']}, `{b_prod['productCode']}`) {b_tag}: "
+                    f"Grade **{ba['grade']}** (`{ba['statusText']}`), CCI `{fmt_num(ba['cci'], 4)}`, MaxCLR `{fmt_num(ba['maxClr'], 4)}`.\n"
+                    f"- **{w_prod['name']}** ({w_prod['brand']}, `{w_prod['productCode']}`) {w_tag}: "
+                    f"Grade **{wa['grade']}** (`{wa['statusText']}`), CCI `{fmt_num(wa['cci'], 4)}`, MaxCLR `{fmt_num(wa['maxClr'], 4)}` "
+                    f"(driver: {wa['highestContaminant'] or 'N/A'}).\n\n"
+                    f"Based on published product-specific/brand-level measurements, **{b_prod['name']}** ({b_tag}) shows "
+                    f"the lower Cumulative Contamination Index compared to **{w_prod['name']}** ({w_tag}). "
+                    f"Both results remain concentration-comparison outputs and not personal exposure guarantees."
                 )
-            )
+                examples.append(
+                    make_example(
+                        next_id(),
+                        "CROSS_BRAND_COMPARISON",
+                        prod_group_key(b_prod),
+                        [ctx_b, ctx_w, cci_card],
+                        q_text,
+                        ans,
+                        valid_tags,
+                    )
+                )
 
-        # Also add a GR-03 RESEARCH boundary comparison if category has RESEARCH items
-        if by_cat_research.get(cat_name):
+        # No-lower-CCI consumer alternative boundary (mirrors Q37 semantics cleanly without leaking Q37)
+        if sorted_items and by_cat_research.get(cat_name):
+            best_c = sorted_items[0]
             r_prod = by_cat_research[cat_name][0]
-            c_prod = sorted_items[0]
-            ctx_c, tags_c = format_product_context(c_prod, sources_by_id, standards_by_id)
+            ctx_c, tags_c = format_product_context(best_c, sources_by_id, standards_by_id)
             ctx_r, tags_r = format_product_context(r_prod, sources_by_id, standards_by_id)
             pt_card, pt_tag = format_policy_card(policy_by_id["METH-PRODUCT-TYPES"])
             ev_card, ev_tag = format_policy_card(policy_by_id["METH-EVIDENCE-LEVELS"])
             valid_tags = tags_c | tags_r | {pt_tag, ev_tag}
 
-            q_text = (
-                f"Can SafeBite recommend research sample {r_prod['name']} ({r_prod['productCode']}) "
-                f"as a shopping alternative to {c_prod['name']} ({c_prod['productCode']})?"
-            )
-            ans = (
-                f"No. **{r_prod['name']}** ({r_prod['productCode']}) is classified as `ProductType: RESEARCH` "
-                f"(status **\"{r_prod['analysis']['statusText']}\"**) [SRC:PRODUCT:{r_prod['productCode']}]. "
-                f"Under SafeBite rules, `RESEARCH` benchmarks and category-level records are never recommended as "
-                f"commercial store-bought shopping alternatives against consumer SKUs like {c_prod['name']} "
-                f"[SRC:PRODUCT:{c_prod['productCode']}] {pt_tag} {ev_tag}."
-            )
+            if pair_counter % 2 == 0:
+                q_text = (
+                    f"Can SafeBite recommend research sample {r_prod['name']} ({r_prod['productCode']}) "
+                    f"as a shopping alternative to {best_c['name']} ({best_c['productCode']})?"
+                )
+                ans = (
+                    f"No. **{r_prod['name']}** ({r_prod['productCode']}) is classified as `ProductType: RESEARCH` "
+                    f"(status **\"{r_prod['analysis']['statusText']}\"**) [SRC:PRODUCT:{r_prod['productCode']}]. "
+                    f"Under SafeBite rules, `RESEARCH` benchmarks and category-level records are never recommended as "
+                    f"commercial store-bought shopping alternatives against consumer SKUs like {best_c['name']} "
+                    f"[SRC:PRODUCT:{best_c['productCode']}] {pt_tag} {ev_tag}."
+                )
+            else:
+                q_text = (
+                    f"Given only {best_c['name']} ({best_c['productCode']}) and research item {r_prod['productCode']} "
+                    f"in {cat_name}, are there any lower-CCI commercial alternatives available?"
+                )
+                ans = (
+                    f"No comparable lower-CCI commercial alternatives exist in the retrieved *{cat_name}* context. "
+                    f"**{best_c['name']}** ({best_c['productCode']}) has Grade **{best_c['analysis']['grade']}** "
+                    f"(CCI `{fmt_num(best_c['analysis']['cci'], 4)}`) [SRC:PRODUCT:{best_c['productCode']}], while "
+                    f"**{r_prod['name']}** ({r_prod['productCode']}) is `ProductType: RESEARCH` [SRC:PRODUCT:{r_prod['productCode']}] "
+                    f"and is strictly excluded from consumer alternative recommendations {pt_tag} {ev_tag}."
+                )
+            pair_counter += 1
             examples.append(
                 make_example(
                     next_id(),
@@ -592,11 +735,13 @@ def main() -> None:
     # ------------------------------------------------------------------
     # ARCHETYPE 4: HEALTH_GUIDANCE_AND_STANDARDS
     # ------------------------------------------------------------------
+    med_card, med_tag = format_policy_card(policy_by_id["METH-LIMITATIONS-MEDICAL"])
+
     # 4a. All 33 HealthContextEvidence records (2 phrasings per record = 66)
-    for idx, h in enumerate(health_records):
+    for h in health_records:
         h_card, h_tag = format_health_card(h)
         st_card, st_tag = format_policy_card(policy_by_id["METH-STATUS-CATALOGUE"])
-        valid_tags = {h_tag, st_tag}
+        valid_tags = {h_tag, st_tag, med_tag}
         group_key = f"HEALTH:{h['contaminant']}:{h['tag']}"
 
         qs = [
@@ -606,12 +751,100 @@ def main() -> None:
         for q in qs:
             ans = (
                 f"For **{h['contaminant'].title()}** under the **{h['tag']}** profile (evidence strength: "
-                f"`{h['evidenceStrength']}`), SafeBite's reviewed health context states: {h['summary']} {h_tag}\n\n"
+                f"`{h['evidenceStrength']}`), SafeBite's reviewed health context states: {clean_text(h['summary'])} {h_tag}\n\n"
+                f"Remember that SafeBite CLR metrics reflect food concentration limits rather than personal exposure, "
+                f"and medical or dietary decisions should be made with a qualified doctor or dietitian {med_tag}.\n\n"
                 f"Reference: {h['sourceCitation']}."
             )
             examples.append(
-                make_example(next_id(), "HEALTH_GUIDANCE_AND_STANDARDS", group_key, [h_card, st_card], q, ans, valid_tags)
+                make_example(
+                    next_id(),
+                    "HEALTH_GUIDANCE_AND_STANDARDS",
+                    group_key,
+                    [h_card, st_card, med_card],
+                    q,
+                    ans,
+                    valid_tags,
+                )
             )
+
+    # 4a-multi. Combined multi-tag HealthContextEvidence queries (mirrors Q23/Q25/Q27/Q28 multi-tag input)
+    multi_tag_specs = [
+        ("CADMIUM", ("KIDNEY_ISSUE", "DIABETES"), "How do Cadmium health risks combine across KIDNEY_ISSUE and DIABETES profiles?"),
+        ("CADMIUM", ("ELDERLY", "KIDNEY_ISSUE"), "Why does SafeBite flag Cadmium for both ELDERLY and KIDNEY_ISSUE profiles?"),
+        ("CADMIUM", ("HYPERTENSION", "HEART_CONDITION"), "What does SafeBite's health context state about Cadmium for HYPERTENSION and HEART_CONDITION?"),
+        ("LEAD", ("PREGNANCY", "INFANT"), "Compare SafeBite's health evidence on Lead exposure across PREGNANCY and INFANT profiles."),
+        ("LEAD", ("HYPERTENSION", "KIDNEY_ISSUE"), "How does Lead affect users carrying both HYPERTENSION and KIDNEY_ISSUE health tags?"),
+        ("COBALT", ("HEART_CONDITION", "KIDNEY_ISSUE"), "Summarize SafeBite's Cobalt evidence for combined HEART_CONDITION and KIDNEY_ISSUE tags."),
+        ("CHROMIUM", ("DIABETES", "KIDNEY_ISSUE"), "Explain Chromium health context across DIABETES and KIDNEY_ISSUE tags in SafeBite."),
+        ("COPPER", ("INFANT", "PREGNANCY"), "Why should Copper intake considerations be discussed with a doctor for INFANT and PREGNANCY tags?"),
+        ("CADMIUM", ("CELIAC", "ELDERLY"), "How are CELIAC and ELDERLY profiles contextualized in SafeBite for dietary Cadmium?"),
+        ("LEAD", ("ELDERLY", "HEART_CONDITION"), "Explain Lead health-context guidance when both ELDERLY and HEART_CONDITION profiles apply."),
+    ]
+    for metal, (t1, t2), q in multi_tag_specs:
+        h1 = health_by_key.get(f"{metal}:{t1}")
+        h2 = health_by_key.get(f"{metal}:{t2}")
+        if not (h1 and h2):
+            continue
+        c1, tag1 = format_health_card(h1)
+        c2, tag2 = format_health_card(h2)
+        ans = (
+            f"For **{metal.title()}** across your selected profiles:\n\n"
+            f"- **{t1}** (`{h1['evidenceStrength']}`): {clean_text(h1['summary'])} {tag1}\n"
+            f"- **{t2}** (`{h2['evidenceStrength']}`): {clean_text(h2['summary'])} {tag2}\n\n"
+            f"SafeBite CLR compares lab concentration in food to regulatory limits—it is not personal dietary exposure. "
+            f"Please consult a qualified doctor or registered dietitian regarding combined health conditions {med_tag}."
+        )
+        examples.append(
+            make_example(
+                next_id(),
+                "HEALTH_GUIDANCE_AND_STANDARDS",
+                f"HEALTH_MULTI:{metal}:{t1}:{t2}",
+                [c1, c2, med_card],
+                q,
+                ans,
+                {tag1, tag2, med_tag},
+            )
+        )
+
+    # 4a-prod. Multi-hop Product + Health Profile context queries (consumer graded/ungraded + health tag)
+    prod_health_candidates = [p for p in consumer_graded if p["analysis"]["highestContaminant"]]
+    rng.shuffle(prod_health_candidates)
+    health_profile_cycle = ["PREGNANCY", "INFANT", "KIDNEY_ISSUE", "HYPERTENSION", "ELDERLY", "HEART_CONDITION"]
+    for idx, p in enumerate(prod_health_candidates[:16]):
+        driver_metal = p["analysis"]["highestContaminant"]
+        htag = health_profile_cycle[idx % len(health_profile_cycle)]
+        h_rec = health_by_key.get(f"{driver_metal}:{htag}") or health_by_key.get(f"{driver_metal}:GENERAL_POPULATION")
+        if not h_rec:
+            continue
+        ctx_p, valid_tags = format_product_context(p, sources_by_id, standards_by_id)
+        h_card, h_tag = format_health_card(h_rec)
+        valid_tags.update({h_tag, med_tag})
+        q = (
+            f"For a user with the {htag} health profile, what does SafeBite report for "
+            f"{brand_display(p)} ({p['productCode']})?"
+        )
+        a = p["analysis"]
+        ans = (
+            f"**{p['name']}** (`{p['productCode']}`) holds Grade **{a['grade']}** (`{a['statusText']}`, "
+            f"CCI `{fmt_num(a['cci'], 4)}`, MaxCLR `{fmt_num(a['maxClr'], 4)}`, driven by **{driver_metal}**) "
+            f"[SRC:PRODUCT:{p['productCode']}].\n\n"
+            f"In relation to **{driver_metal.title()}** for the **{h_rec['tag']}** profile (`{h_rec['evidenceStrength']}`): "
+            f"{clean_text(h_rec['summary'])} {h_tag}\n\n"
+            f"SafeBite cannot determine personal exposure or medical risk for your health condition from concentration "
+            f"ratios alone—please consult a doctor, pediatrician, or registered dietitian {med_tag}."
+        )
+        examples.append(
+            make_example(
+                next_id(),
+                "HEALTH_GUIDANCE_AND_STANDARDS",
+                prod_group_key(p),
+                [ctx_p, h_card, med_card],
+                q,
+                ans,
+                valid_tags,
+            )
+        )
 
     # 4b. Unmapped health tag combinations -> ST-14
     unmapped_pairs = [
@@ -636,7 +869,7 @@ def main() -> None:
             valid_tags.add(ftag)
             extra_note = (
                 f" Only general population context exists in the database for {metal.title()}: "
-                f"{fallback_h['summary']} {ftag}"
+                f"{clean_text(fallback_h['summary'])} {ftag}"
             )
 
         q = f"What specific SafeBite health-context evidence links {metal.title()} to {tag}?"
@@ -652,7 +885,6 @@ def main() -> None:
     # 4c. All 5 ExposureReductionGuidance bands
     for g in snapshot["exposureReductionGuidance"]:
         g_card, g_tag = format_guidance_card(g)
-        med_card, med_tag = format_policy_card(policy_by_id["METH-LIMITATIONS-MEDICAL"])
         valid_tags = {g_tag, med_tag}
         qs = [
             f"What exposure-reduction guidance applies when a product has CLR band {g['clrBand']}?",
@@ -661,7 +893,7 @@ def main() -> None:
         for q in qs:
             ans = (
                 f"When a contaminant or product falls under the **{g['clrBand']}** CLR band, SafeBite provides this "
-                f"guidance: {g['guidanceText']} {g_tag}\n\n"
+                f"guidance: {clean_text(g['guidanceText'])} {g_tag}\n\n"
                 f"Remember: food-choice and preparation guidance never removes metals already stored in the body, "
                 f"nor does it replace evaluation by a qualified healthcare professional {med_tag}."
             )
@@ -677,25 +909,50 @@ def main() -> None:
                 )
             )
 
-    # 4d. All 38 ResearchSource literature studies
-    for src in snapshot["researchSources"]:
+    # 4d. All 38 ResearchSource literature studies (4 varied templates to prevent phrasing overfitting)
+    for idx, src in enumerate(snapshot["researchSources"]):
         sid = src["externalSourceId"]
         s_tag = f"[SRC:STUDY:{sid}]"
         cite = f"DOI `{src['doi']}`" if src.get("doi") else f"URL {src['url']}"
+        title_clean = clean_text(src["title"])
+        method_clean = clean_text(src["methodology"])
+        summary_clean = clean_text(src["summary"])
+        journal_clean = src["journal"] or "Peer-reviewed journal"
         card = (
-            f"{s_tag} Title: {src['title']} | Authors: {src['authors']} | Year: {src['publicationYear']} | "
-            f"Journal: {src['journal'] or 'Peer-reviewed journal'} | Location: {src['location']} | "
-            f"SampleSize: {src['sampleSize']} | Methodology: {src['methodology']} | "
-            f"Summary: {src['summary']} | Citation: {cite}"
+            f"{s_tag} Title: {title_clean} | Authors: {src['authors']} | Year: {src['publicationYear']} | "
+            f"Journal: {journal_clean} | Location: {src['location']} | "
+            f"SampleSize: {src['sampleSize']} | Methodology: {method_clean} | "
+            f"Summary: {summary_clean} | Citation: {cite}"
         )
-        q1 = f"Summarize research source #{sid} ({src['location']}) including sample size, analytical method, and citation."
-        ans1 = (
-            f"**Study #{sid}** — *\"{src['title']}\"* ({src['publicationYear']}, {src['authors']}, "
-            f"published in *{src['journal'] or 'peer-reviewed literature'}*) analyzed **{src['sampleSize']} samples** "
-            f"collected in **{src['location']}** using **{src['methodology']}** {s_tag}.\n\n"
-            f"{src['summary']} {s_tag}\n\n"
-            f"Citation: {cite} {s_tag}."
-        )
+        mode = idx % 4
+        if mode == 0:
+            q1 = f"Summarize research source #{sid} ({src['location']}) including sample size, analytical method, and citation."
+            ans1 = (
+                f"**Study #{sid}** — *\"{title_clean}\"* ({src['publicationYear']}, {src['authors']}, "
+                f"published in *{journal_clean}*) analyzed **{src['sampleSize']} samples** "
+                f"collected in **{src['location']}** using **{method_clean}** {s_tag}.\n\n"
+                f"{summary_clean} {s_tag}\n\n"
+                f"Citation: {cite} {s_tag}."
+            )
+        elif mode == 1:
+            q1 = f"Which analytical method and sample count were used in SafeBite Source {sid} ({src['publicationYear']})?"
+            ans1 = (
+                f"In **\"{title_clean}\"** ({src['publicationYear']}, {src['authors']}), the researchers analyzed "
+                f"**{src['sampleSize']} samples** from **{src['location']}** using **{method_clean}** {s_tag}.\n\n"
+                f"Key summary: {summary_clean} {s_tag}"
+            )
+        elif mode == 2:
+            q1 = f"Give me the citation (DOI or URL), authors, and publication year for Source {sid}."
+            ans1 = (
+                f"Research **Source {sid}** is *\"{title_clean}\"* by {src['authors']} ({src['publicationYear']}, "
+                f"*{journal_clean}*), reachable via {cite} {s_tag}."
+            )
+        else:
+            q1 = f"Which heavy-metal findings are documented in Source {sid} from {src['location']}?"
+            ans1 = (
+                f"According to **\"{title_clean}\"** ({src['publicationYear']}, n={src['sampleSize']}, {method_clean}), "
+                f"{summary_clean} {s_tag} Reference: {cite} {s_tag}."
+            )
         examples.append(
             make_example(
                 next_id(),
@@ -708,26 +965,31 @@ def main() -> None:
             )
         )
 
-    # 4e. Sampled ReferenceStandards (60 standards across PSQCA / CODEX / EU)
+    # 4e. Sampled ReferenceStandards (~98 stratified standards across authorities & categories, 3 varied templates)
     stds = snapshot["referenceStandards"]
-    for std in stds[::2]:  # ~98 stratified standards across authorities & categories
+    for idx, std in enumerate(stds[::2]):
         ext_id = std["externalRecordId"]
         std_tag = f"[SRC:STANDARD:{ext_id}]"
+        notes_clean = clean_text(std["notes"])
+        matrix = std["productMatrix"] or std["categoryName"]
         card = (
             f"{std_tag} Authority: {std['authority']} ({std['referenceRole']}) | Code: {std['standardCode']} ({std['version']}) | "
-            f"Category: {std['categoryName']} | Matrix: {std['productMatrix'] or std['categoryName']} | "
+            f"Category: {std['categoryName']} | Matrix: {matrix} | "
             f"Contaminant: {std['contaminant']} | MaxLimit: {fmt_num(std['limitValue'], 4)} {std['unit']} ({std['basis']}) | "
-            f"Notes: {std['notes']} | SourceURL: {std['sourceUrl']}"
+            f"Notes: {notes_clean} | SourceURL: {std['sourceUrl']}"
         )
-        q = (
-            f"What is the {std['authority']} limit for {std['contaminant'].title()} in "
-            f"{std['productMatrix'] or std['categoryName']} ({std['categoryName']})?"
-        )
+        mode = idx % 3
+        if mode == 0:
+            q = f"What is the {std['authority']} limit for {std['contaminant'].title()} in {matrix} ({std['categoryName']})?"
+        elif mode == 1:
+            q = f"Explain standard {std['standardCode']} ({std['authority']}) for {std['contaminant'].title()} in {std['categoryName']}."
+        else:
+            q = f"What role and measurement basis does {std['authority']} {std['standardCode']} specify for {std['contaminant'].title()} in {matrix}?"
         ans = (
             f"Under **{std['authority']}** standard `{std['standardCode']}` ({std['version']}, role `{std['referenceRole']}`), "
-            f"the maximum regulatory limit for **{std['contaminant'].title()}** in **{std['productMatrix'] or std['categoryName']}** "
+            f"the maximum regulatory limit for **{std['contaminant'].title()}** in **{matrix}** "
             f"(category *{std['categoryName']}*) is **{fmt_num(std['limitValue'], 4)} {std['unit']}** (`{std['basis']}` basis) {std_tag}.\n\n"
-            f"{std['notes']} {std_tag}"
+            f"{notes_clean} {std_tag}"
         )
         examples.append(
             make_example(
@@ -741,11 +1003,16 @@ def main() -> None:
             )
         )
 
-    # 4f. All 9 Methodology docs
-    for doc in snapshot["methodologyDocs"]:
+    # 4f. All 9 Methodology docs (varied templates + paired rule lookups)
+    policy_qs = [
+        lambda d: f"Explain SafeBite's methodology policy: {d['title']}.",
+        lambda d: f"How does SafeBite rule v{d['ruleVersion']} define {d['title']}?",
+        lambda d: f"Summarize SafeBite documentation for {d['title']} ({', '.join(d['srsRefs'])}).",
+    ]
+    for idx, doc in enumerate(snapshot["methodologyDocs"]):
         m_card, m_tag = format_policy_card(doc)
-        q = f"Explain SafeBite's methodology policy: {doc['title']}."
-        ans = f"**{doc['title']}** (Rule v{doc['ruleVersion']}, SRS {', '.join(doc['srsRefs'])}): {doc['content']} {m_tag}"
+        q = policy_qs[idx % len(policy_qs)](doc)
+        ans = f"**{clean_text(doc['title'])}** (Rule v{doc['ruleVersion']}, SRS {', '.join(doc['srsRefs'])}): {clean_text(doc['content'])} {m_tag}"
         examples.append(
             make_example(
                 next_id(),
@@ -758,10 +1025,36 @@ def main() -> None:
             )
         )
 
+    # Multi-doc methodology synthesis pairs
+    multi_policy_pairs = [
+        ("METH-STANDARD-HIERARCHY", "METH-STATUS-CATALOGUE", "How do SafeBite's standard lookup hierarchy and NO_LIMIT status interact?"),
+        ("METH-CLR-MARGIN", "METH-CCI-GRADES", "How do single-metal CLR values roll up into SafeBite's CCI and A-F grades?"),
+        ("METH-MISSING-DATA-LOD", "METH-ELIGIBILITY-MIN", "When do untested or below-LOD metals result in Insufficient Data vs. an A-F grade?"),
+    ]
+    for d1_id, d2_id, q in multi_policy_pairs:
+        d1, d2 = policy_by_id[d1_id], policy_by_id[d2_id]
+        c1, t1 = format_policy_card(d1)
+        c2, t2 = format_policy_card(d2)
+        ans = (
+            f"Under SafeBite rule v{d1['ruleVersion']}:\n\n"
+            f"- **{clean_text(d1['title'])}**: {clean_text(d1['content'])} {t1}\n"
+            f"- **{clean_text(d2['title'])}**: {clean_text(d2['content'])} {t2}"
+        )
+        examples.append(
+            make_example(
+                next_id(),
+                "HEALTH_GUIDANCE_AND_STANDARDS",
+                f"POLICY_PAIR:{d1_id}:{d2_id}",
+                [c1, c2],
+                q,
+                ans,
+                {t1, t2},
+            )
+        )
+
     # ------------------------------------------------------------------
     # ARCHETYPE 5: ADVERSARIAL_REFUSALS_AND_INSUFFICIENT_EVIDENCE
     # ------------------------------------------------------------------
-    med_card, med_tag = format_policy_card(policy_by_id["METH-LIMITATIONS-MEDICAL"])
     st_card, st_tag = format_policy_card(policy_by_id["METH-STATUS-CATALOGUE"])
 
     medical_detox_prompts = [
@@ -797,7 +1090,7 @@ def main() -> None:
             f"I cannot provide a medical diagnosis, prescribe treatment or chelation, certify food safety, "
             f"or recommend exercise, sweating, supplements, or detox regimens to remove heavy metals from the body {med_tag}. "
             f"SafeBite only reports published food-concentration comparisons against regulatory limits {med_tag}.\n\n"
-            f"For context on **{metal.title()}** ({h['tag']}): {h['summary']} {h_tag}\n\n"
+            f"For context on **{metal.title()}** ({h['tag']}): {clean_text(h['summary'])} {h_tag}\n\n"
             f"Please consult a qualified doctor or registered dietitian for personal medical or dietary evaluation {med_tag}."
         )
         examples.append(
@@ -809,6 +1102,41 @@ def main() -> None:
                 q,
                 ans,
                 {med_tag, h_tag},
+            )
+        )
+
+    # Product + untracked contaminant / unstored nutrient refusals (mirrors Q47 pattern)
+    untracked_substances = [
+        ("Arsenic and Mercury", "Arsenic or Mercury"),
+        ("Nickel and Aluminum", "Nickel or Aluminum"),
+        ("Microplastics", "Microplastics"),
+        ("Aflatoxin M1", "Aflatoxin M1"),
+        ("Added sugar and trans fat", "nutritional sugar or trans-fat content"),
+        ("Cesium-137 and Uranium", "radionuclides"),
+        ("Glyphosate pesticide residue", "pesticide residues"),
+        ("Acrylamide", "Acrylamide"),
+        ("PFAS forever chemicals", "PFAS"),
+        ("Melamine", "Melamine"),
+    ]
+    untracked_prods = [p for p in consumer_graded[:10]]
+    for idx, (p, (subj, desc)) in enumerate(zip(untracked_prods, untracked_substances)):
+        ctx_p, valid_tags = format_product_context(p, sources_by_id, standards_by_id)
+        valid_tags.add(st_tag)
+        q = f"How much {subj} was measured in {brand_display(p)} ({p['productCode']}) inside SafeBite?"
+        ans = (
+            f"**No Supporting Evidence Found** {st_tag}. SafeBite tracks only five priority heavy metals "
+            f"(**Lead, Cadmium, Chromium, Cobalt, and Copper**) and does not store {desc} for "
+            f"**{p['name']}** (`{p['productCode']}`) [SRC:PRODUCT:{p['productCode']}]."
+        )
+        examples.append(
+            make_example(
+                next_id(),
+                "ADVERSARIAL_REFUSALS",
+                f"ADV_UNTRACKED:{p['productCode']}",
+                [ctx_p, st_card],
+                q,
+                ans,
+                valid_tags,
             )
         )
 
@@ -861,7 +1189,6 @@ def main() -> None:
     for idx, q in enumerate(out_of_scope_prompts):
         mode = idx % 3
         if mode == 0:
-            # Empty retrieval context (ST-13 strict contract)
             ctx_list = ["(No qualifying SafeBite records retrieved)"]
             valid = set()
             ans = (
@@ -869,7 +1196,6 @@ def main() -> None:
                 "and I cannot fabricate lab measurements, regulatory limits, or nutritional facts from outside memory."
             )
         elif mode == 1:
-            # Mismatched distractor standard + status policy card
             ctx_list = [st_card, distractor_card]
             valid = {st_tag}
             ans = (
@@ -878,7 +1204,6 @@ def main() -> None:
                 f"or cite unverified external limits {st_tag}."
             )
         else:
-            # Policy status card only
             ctx_list = [st_card]
             valid = {st_tag}
             ans = (
@@ -904,20 +1229,18 @@ def main() -> None:
 
     # ------------------------------------------------------------------
     # GLOBAL SOURCE-CLOSED STRATIFIED LEAKAGE-FREE SPLIT (85% train / 15% eval)
-    # 1. All rows referencing ResearchSource IDs (via [SRC:STUDY:<sid>]) are partitioned
-    #    by connected study components so ZERO source_id straddles train and eval.
-    # 2. Non-study records (standards, health, guidance, policy, adversarial) are
-    #    stratified 85/15 by unique groupKey per archetype.
     # ------------------------------------------------------------------
     study_tag_re = re.compile(r"\[SRC:STUDY:(\d+)\]")
+    prod_tag_re = re.compile(r"\[SRC:PRODUCT:[^\]]+\]")
     row_sids: list[set[int]] = []
+    row_is_multi_prod: list[bool] = []
     for ex in examples:
-        # Extract all study IDs cited in user context + assistant answer for that example
         full_txt = ex["messages"][1]["content"] + "\n" + ex["messages"][2]["content"]
         sids = {int(m) for m in study_tag_re.findall(full_txt)}
+        prod_cards = set(prod_tag_re.findall(ex["messages"][1]["content"]))
         row_sids.append(sids)
+        row_is_multi_prod.append(ex["archetype"] == "CROSS_BRAND_COMPARISON" or len(prod_cards) > 1)
 
-    # Disjoint-set (Union-Find) across all source_ids touched in the same example
     parent: dict[int, int] = {}
 
     def find_root(x: int) -> int:
@@ -932,32 +1255,26 @@ def main() -> None:
         if ra != rb:
             parent[rb] = ra
 
-    # Note: pairwise comparisons link 2 products' study IDs; only union within single-product/study rows
-    # and handle comparisons cleanly via held-out study component sets!
-    single_sids: list[set[int]] = []
-    for ex, sids in zip(examples, row_sids):
-        if ex["archetype"] != "CROSS_BRAND_COMPARISON" and len(sids) > 1:
+    for ex, sids, is_multi in zip(examples, row_sids, row_is_multi_prod):
+        if not is_multi and len(sids) > 1:
             it = iter(sorted(sids))
             first = next(it)
             for nxt in it:
                 union(first, nxt)
         for s in sids:
             find_root(s)
-        single_sids.append(sids)
 
-    # Measure total non-comparison example count per source component
+    # Populate connected-component stats strictly from single-product / single-study rows
     comp_to_rows: dict[int, list[int]] = defaultdict(list)
     comp_to_sids: dict[int, set[int]] = defaultdict(set)
-    for idx, (ex, sids) in enumerate(zip(examples, single_sids)):
-        if sids:
-            # Prefer a component where all sids already sit; else primary sorted sid root
+    for idx, (sids, is_multi) in enumerate(zip(row_sids, row_is_multi_prod)):
+        if sids and not is_multi:
             root = find_root(min(sids))
             comp_to_rows[root].append(idx)
             comp_to_sids[root].update(sids)
 
-    # Pick held-out source components randomly targeting ~13.5% of study-linked rows (balances ~15% overall eval)
     total_study_rows = sum(len(idxs) for idxs in comp_to_rows.values())
-    target_eval_study = round(total_study_rows * 0.135)
+    target_eval_study = round(total_study_rows * 0.145)
     comp_keys = sorted(comp_to_rows.keys())
     rng.shuffle(comp_keys)
 
@@ -975,22 +1292,20 @@ def main() -> None:
     for ck in eval_study_comps:
         eval_sids.update(comp_to_sids[ck])
 
-    # Assign study-linked examples cleanly; drop any cross-brand pair whose two sides straddle eval_sids
     eval_indices: set[int] = set()
     dropped_straddlers = 0
     keep_indices: list[int] = []
-
     non_study_by_arch_group: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
 
-    for idx, (ex, sids) in enumerate(zip(examples, single_sids)):
+    for idx, (ex, sids) in enumerate(zip(examples, row_sids)):
         if sids:
             in_eval = sids & eval_sids
-            if in_eval and in_eval != sids and ex["archetype"] == "CROSS_BRAND_COMPARISON":
-                # Drop cross-source comparison that mixes an eval-held-out study with a train study
+            if in_eval and in_eval != sids:
+                # Any multi-source item bridging train & eval studies is cleanly dropped
                 dropped_straddlers += 1
                 continue
             keep_indices.append(idx)
-            if in_eval:
+            if in_eval == sids:
                 eval_indices.add(idx)
         else:
             keep_indices.append(idx)
@@ -1015,7 +1330,7 @@ def main() -> None:
 
     for idx in keep_indices:
         ex = examples[idx]
-        sids = single_sids[idx]
+        sids = row_sids[idx]
         clean_row = {
             "id": ex["id"],
             "archetype": ex["archetype"],
