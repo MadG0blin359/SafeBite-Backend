@@ -125,26 +125,26 @@ Before executing Phase 1 vector indexing or Phase 2 QLoRA dataset synthesis, com
 2. **Training Hyperparameters & Verified Convergence:** `3` epochs (`159` steps), effective batch size `16` (`BATCH_SIZE = 2`, `GRAD_ACCUM = 8`), `adamw_8bit`, cosine LR $2 \times 10^{-4}$, `warmup_ratio = 0.05`, response-only loss masking (`train_on_responses_only`: train `1292` masked / `513` response tokens; eval `1612` masked / `595` response tokens). Training/Validation loss converged cleanly across Epochs 1–3 (`0.049006` / `0.099996` -> `0.003121` / `0.014229` -> `0.001896` / `0.008738`, peak VRAM `7.85 GB`), and held-out smoke tests (`SB-0465`, `SB-0972`) emitted grounded `[SRC:...]` tags and `StatusCatalogue` terms.
 3. **Export Quantized GGUF & Hub Upload:** *(Completed)* Merged LoRA adapters and exported `safebite-qwen2.5-3b-q4_k_m.gguf` (`1.80 GiB` / `1.93 GB`), and pushed `README.md` + `safebite-qwen2.5-3b-q4_k_m.gguf` to `https://huggingface.co/shawaiz359/safebite-qwen2.5-3b-instruct-gguf`.
 
-### Phase 4: Self-Hosted Inference Server & Express Backend Wiring
+### Phase 4: Self-Hosted Inference Server & Express Backend Wiring *(Step 1 Done; Express Wiring Next)*
 
 **Target Files:**
-* Inference space: `ml/inference/Dockerfile`, `ml/inference/README.md`
+* Inference space: `ml/inference/Dockerfile`, `ml/inference/README.md` *(Completed)*
 * Backend config & middlewares: `.env.example`, `src/config/env.ts`, `src/middlewares/rate-limit.middleware.ts`
 * Backend RAG modules: `src/services/llm-provider.service.ts`, `src/services/citation-validator.service.ts`, `src/services/rag.service.ts`, `src/validators/chat.validator.ts`, `src/controllers/chat.controller.ts`, `src/routes/chat.routes.ts`, `src/routes/index.ts`
 * Docs & tests: `openapi.json`, `scripts/test-endpoints.ts`
 
-1. **Deploy Inference Container (Hugging Face Space `16 GB` CPU):**
-   * Run `ghcr.io/ggml-org/llama.cpp:server` loading `safebite-qwen2.5-3b-instruct-q4_k_m.gguf` with `--ctx-size 4096 --threads 4 --port 7860 --cache-reuse 256`, protected by `LLM_INFERENCE_API_KEY`.
+1. **Deploy Inference Container (Hugging Face Space `16 GB` CPU):** *(Container files ready in `ml/inference/`)*
+   * Multi-stage Docker build fetching `safebite-qwen2.5-3b-q4_k_m.gguf` from `shawaiz359/safebite-qwen2.5-3b-instruct-gguf` into `ghcr.io/ggml-org/llama.cpp:server` (`--ctx-size 4096 --parallel 1 --cache-reuse 256 --jinja`, `LLAMA_ARG_PORT=7860`, `LLAMA_ARG_THREADS=2`), protected by `LLAMA_API_KEY`.
 2. **Configure Env & Chat Rate Limiter:**
    * Add `LLM_PROVIDER` (`"self_hosted"` | `"mock"`), `SELF_HOSTED_LLM_BASE_URL`, `SELF_HOSTED_LLM_MODEL`, and `SELF_HOSTED_LLM_API_KEY` to `src/config/env.ts` and `.env.example`.
-   * Add a dedicated `chatRateLimiter` (e.g., `15` requests / 15 min per IP/user) in `src/middlewares/rate-limit.middleware.ts` to protect both Gemini embeddings quota and CPU inference capacity.
-3. **Implement Hybrid Retrieval, Guardrails & Citation Validation:**
+   * Add a dedicated `chatRateLimiter` (`15` requests / 15 min per IP/user) in `src/middlewares/rate-limit.middleware.ts` to protect both Gemini embeddings quota and CPU inference capacity.
+3. **Implement Hybrid Retrieval, Guardrails & Simplified `POST /api/chat` Response:**
    * **`POST /api/chat`** mounted in `src/routes/index.ts` with `optionalAuth` (unlocks consented `healthTags` for signed-in users without blocking guest product-education queries) and Zod body validation (`{ message, productId?, history? }`).
    * **Pre-Retrieval Medical Gate (`FR-11-09`):** Immediately detect medical diagnosis, chelation, or heavy-metal detox/treatment requests and respond with safe refusal guidance + relevant cited `HealthContextEvidence` (advising a physician/dietitian).
    * **Hybrid Retrieval & Relevance Gate (`FR-11-06`):** Combine direct Prisma product/analysis lookup (when `productId`/product entity is present) with `pgvector` cosine similarity search (`1 - (embedding <=> $vec) >= 0.60`, calibrated for `gemini-embedding-2`, with Postgres keyword fallback). If zero qualifying evidence is retrieved, return `StatusCatalogue.ST_13_NO_SUPPORTING_EVIDENCE` (`"No Supporting Evidence Found"`) immediately without wasting an LLM call.
-   * **Generation & Failover (`NFR-P-03`):** Call `llm-provider.service.ts` (`temperature: 0.1`, `max_tokens: 300`, `timeout: 9500ms`). On timeout or upstream error, return HTTP `503` (or structured fallback payload) with `StatusCatalogue.ST_12_ASSISTANT_UNAVAILABLE` (`"Assistant Unavailable"`).
-   * **Deterministic Citation Verifier (`citation-validator.service.ts`, `FR-11-08`, `NFR-A-02`):** Extract every citation tag from model output, reject/strip any tag not present in the retrieved context IDs, and attach resolved structured citation objects (`{ citationId, sourceType, title, authors, publicationYear, doi, url }`) for mobile tappable links (`FR-10-02`).
-4. **Update OpenAPI Spec (`openapi.json`):** Document `/api/chat` request/response schemas and `ST-12`/`ST-13` error/status shapes so Swagger UI at `/docs` stays in sync.
+   * **Generation & Failover (`NFR-P-03`):** Call `llm-provider.service.ts` (`temperature: 0.1`, `max_tokens: 300`, `timeout: 9500ms`). On timeout or upstream error, return HTTP `503` with `StatusCatalogue.ST_12_ASSISTANT_UNAVAILABLE` (`"Assistant Unavailable"`).
+   * **Simplified Response DTO & Citation Verifier (`citation-validator.service.ts`, `FR-11-08`, `NFR-A-02`):** Extract every `[SRC:...]` tag from model output, strip ungrounded tags, and return `{ success: true, data: { status, answer, citations } }` where each citation contains only `{ tag, sourceType, title, year, doi, url }` for lightweight mobile rendering (`FR-10-02`).
+4. **Update OpenAPI Spec (`openapi.json`):** Document `/api/chat` request/response schemas and `ST-12`/`ST-13` responses so Swagger UI at `/docs` stays in sync.
 
 ### Phase 5: Quantitative Benchmarking & E2E Verification
 
