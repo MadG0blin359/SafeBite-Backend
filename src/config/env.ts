@@ -92,7 +92,7 @@ const envSchema = z.object({
   SELF_HOSTED_LLM_API_KEY: z.string().optional(),
   LLM_TIMEOUT_MS: z
     .string()
-    .default("60000")
+    .default("120000")
     .transform((val) => parseInt(val, 10))
     .refine((val) => Number.isInteger(val) && val >= 500 && val <= 120000, {
       message: "LLM_TIMEOUT_MS must be an integer between 500 and 120000",

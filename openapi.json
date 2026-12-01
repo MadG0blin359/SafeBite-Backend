@@ -5739,7 +5739,7 @@
         },
         "responses": {
           "200": {
-            "description": "Grounded assistant response (status: OK, Refused, or No Supporting Evidence Found)",
+            "description": "Grounded assistant response (status: OK, Refused, or No Supporting Evidence Found). degraded=true when the model failed/timed out and a deterministic grounded summary from the retrieved evidence was served instead.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5756,6 +5756,10 @@
                         },
                         "answer": {
                           "type": "string"
+                        },
+                        "degraded": {
+                          "type": "boolean",
+                          "description": "Present and true when the model call failed or exceeded LLM_TIMEOUT_MS and the grounded context summary was returned instead"
                         },
                         "citations": {
                           "type": "array",

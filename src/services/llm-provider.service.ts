@@ -22,16 +22,30 @@ interface OpenAIChatCompletionResponse {
       content?: string | null;
     };
   }>;
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
+  };
+  timings?: {
+    prompt_n?: number;
+    prompt_ms?: number;
+    predicted_n?: number;
+    predicted_ms?: number;
+    prompt_per_second?: number;
+    predicted_per_second?: number;
+  };
   error?: {
     message?: string;
   };
 }
 
 /**
- * Generates deterministic grounded output when running offline (`LLM_PROVIDER=mock`)
- * using strictly the tags and lines present in the retrieved `[SAFEBITE_CONTEXT]` block.
+ * Generates deterministic grounded output using strictly the tags and lines present in the
+ * retrieved `[SAFEBITE_CONTEXT]` block. Used for offline operation (`LLM_PROVIDER=mock`) and
+ * as the degraded answer when the self-hosted model fails or exceeds `LLM_TIMEOUT_MS`.
  */
-function generateMockCompletion(messages: ChatMessage[]): string {
+export function generateMockCompletion(messages: ChatMessage[]): string {
   const userTurn = messages.filter((m) => m.role === "user").pop()?.content ?? "";
   const ctxMatch = userTurn.match(/\[SAFEBITE_CONTEXT\]([\s\S]*?)\[\/SAFEBITE_CONTEXT\]/);
   const contextText = ctxMatch ? ctxMatch[1].trim() : "";
@@ -78,6 +92,7 @@ export const llmProviderService = {
       headers.Authorization = `Bearer ${env.SELF_HOSTED_LLM_API_KEY}`;
     }
 
+    const startedAt = Date.now();
     let response: Response;
     try {
       response = await fetch(`${baseUrl}/v1/chat/completions`, {
@@ -92,7 +107,13 @@ export const llmProviderService = {
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
-      logger.warn("Self-hosted LLM request failed or timed out:", error);
+      const elapsedMs = Date.now() - startedAt;
+      const promptChars = messages.reduce((total, message) => total + message.content.length, 0);
+      logger.warn(
+        `Self-hosted LLM request failed or timed out after ${elapsedMs} ms ` +
+          `(limit ${timeoutMs} ms, prompt ${promptChars} chars across ${messages.length} messages):`,
+        error
+      );
       throw new AppError(503, StatusCatalogue.ST_12_ASSISTANT_UNAVAILABLE);
     }
 
@@ -113,6 +134,23 @@ export const llmProviderService = {
     if (!content) {
       throw new AppError(503, StatusCatalogue.ST_12_ASSISTANT_UNAVAILABLE);
     }
+
+    // Prefill vs. decode split so prompt size and generation cost can be compared directly.
+    const totalMs = Date.now() - startedAt;
+    const promptTokens = payload.usage?.prompt_tokens ?? payload.timings?.prompt_n ?? null;
+    const completionTokens =
+      payload.usage?.completion_tokens ?? payload.timings?.predicted_n ?? null;
+    const promptMs = typeof payload.timings?.prompt_ms === "number" ? payload.timings.prompt_ms : null;
+    const generationMs =
+      typeof payload.timings?.predicted_ms === "number" ? payload.timings.predicted_ms : null;
+
+    logger.info(
+      `LLM completion: prompt ${promptTokens ?? "?"} tok / ` +
+        `${promptMs !== null ? Math.round(promptMs) : "?"} ms | ` +
+        `generation ${completionTokens ?? "?"} tok / ` +
+        `${generationMs !== null ? Math.round(generationMs) : "?"} ms | ` +
+        `total ${totalMs} ms | model ${env.SELF_HOSTED_LLM_MODEL}`
+    );
 
     return content;
   },

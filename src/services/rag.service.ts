@@ -11,7 +11,11 @@ import {
 import { logger } from "../utils/logger.js";
 import { productsService } from "./products.service.js";
 import { formatPgVector, geminiEmbeddingService } from "./gemini-embedding.service.js";
-import { ChatMessage, llmProviderService } from "./llm-provider.service.js";
+import {
+  ChatMessage,
+  generateMockCompletion,
+  llmProviderService,
+} from "./llm-provider.service.js";
 import {
   CitationSourceType,
   citationValidatorService,
@@ -66,6 +70,8 @@ export interface ChatResponsePayload {
   status: string;
   answer: string;
   citations: ResolvedCitation[];
+  /** True when the deterministic grounded summary replaced a failed/timed-out model call. */
+  degraded?: boolean;
 }
 
 function fmtNum(val: unknown, digits = 4): string {
@@ -578,10 +584,20 @@ export const ragService = {
       { role: "user", content: `${contextPayload}\n\nUser Question: ${message}` },
     ];
 
-    const rawAnswer = await llmProviderService.generateChatCompletion(messages, {
-      temperature: 0.1,
-      maxTokens: 260,
-    });
+    let rawAnswer: string;
+    let degraded = false;
+    try {
+      rawAnswer = await llmProviderService.generateChatCompletion(messages, {
+        temperature: 0.1,
+        maxTokens: 260,
+      });
+    } catch (error) {
+      // Degrade to the deterministic context summary (with its [SRC:...] citations) instead of
+      // returning 503: the retrieved evidence is already grounded and citable without the model.
+      degraded = true;
+      logger.warn("LLM unavailable; serving grounded context summary from retrieved evidence:", error);
+      rawAnswer = generateMockCompletion(messages);
+    }
 
     // 7. Deterministic citation verification & stripping (FR-11-08, NFR-A-02)
     const validated = citationValidatorService.validateAndResolve(rawAnswer, allowedCitations);
@@ -595,6 +611,7 @@ export const ragService = {
       status,
       answer: validated.answer,
       citations: validated.citations,
+      ...(degraded ? { degraded: true } : {}),
     };
   },
 };
