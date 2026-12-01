@@ -453,14 +453,12 @@ async function retrieveVectorContext(query: string): Promise<VectorHit[]> {
       ORDER BY embedding <=> ${vecLiteral}::vector ASC
       LIMIT ${MAX_VECTOR_RESULTS}
     `;
-    if (rows.length > 0) {
-      return rows.map((r) => ({
-        sourceRecordId: r.sourceRecordId,
-        sourceType: r.sourceType,
-        content: r.content,
-        metadata: (r.metadata as Record<string, unknown> | null) ?? null,
-      }));
-    }
+    return rows.map((r) => ({
+      sourceRecordId: r.sourceRecordId,
+      sourceType: r.sourceType,
+      content: r.content,
+      metadata: (r.metadata as Record<string, unknown> | null) ?? null,
+    }));
   } catch (error) {
     logger.warn("pgvector semantic retrieval unavailable, falling back to Postgres keyword search:", error);
   }
@@ -520,7 +518,10 @@ export const ragService = {
     }
 
     // 3. Semantic pgvector + keyword fallback retrieval
-    const vectorHits = await retrieveVectorContext(message);
+    // Skip redundant 4-chunk semantic expansion when a full product SQL card already anchors the query
+    const vectorHits = resolvedProductId
+      ? []
+      : await retrieveVectorContext(message);
     for (const hit of vectorHits) {
       const tag = registerVectorCitation(allowedCitations, hit);
       contextBlocks.push(`${tag} ${hit.content}`);
@@ -579,7 +580,7 @@ export const ragService = {
 
     const rawAnswer = await llmProviderService.generateChatCompletion(messages, {
       temperature: 0.1,
-      maxTokens: 300,
+      maxTokens: 260,
     });
 
     // 7. Deterministic citation verification & stripping (FR-11-08, NFR-A-02)
