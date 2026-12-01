@@ -1,0 +1,30 @@
+services:
+  safebite-llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    container_name: safebite-llm
+    platform: linux/arm64
+    restart: unless-stopped
+    ports:
+      - "7860:7860"
+    volumes:
+      - ./models:/models:ro
+    environment:
+      - LLAMA_API_KEY=${LLAMA_API_KEY:?Set LLAMA_API_KEY in .env or environment}
+    command:
+      - --model
+      - /models/safebite-qwen2.5-3b-q4_k_m.gguf
+      - --alias
+      - safebite-qwen2.5-3b
+      - --host
+      - 0.0.0.0
+      - --port
+      - "7860"
+      - --ctx-size
+      - "4096"
+      - --parallel
+      - "1"
+      - --threads
+      - "2"
+      - --cache-reuse
+      - "256"
+      - --jinja

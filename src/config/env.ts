@@ -86,6 +86,17 @@ const envSchema = z.object({
   // AI Providers for RAG
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_EMBEDDING_MODEL: z.string().trim().min(1).default("gemini-embedding-2"),
+  LLM_PROVIDER: z.enum(["self_hosted", "mock"]).default("mock"),
+  SELF_HOSTED_LLM_BASE_URL: z.string().trim().url().optional(),
+  SELF_HOSTED_LLM_MODEL: z.string().trim().min(1).default("safebite-qwen2.5-3b"),
+  SELF_HOSTED_LLM_API_KEY: z.string().optional(),
+  LLM_TIMEOUT_MS: z
+    .string()
+    .default("9500")
+    .transform((val) => parseInt(val, 10))
+    .refine((val) => Number.isInteger(val) && val >= 500 && val <= 60000, {
+      message: "LLM_TIMEOUT_MS must be an integer between 500 and 60000",
+    }),
   OPENAI_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
 })

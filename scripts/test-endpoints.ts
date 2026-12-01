@@ -1,5 +1,8 @@
 import { createApp } from "../src/app.js";
 import { Server } from "http";
+import { StatusCatalogue } from "../src/constants/status.constants.js";
+import { citationValidatorService } from "../src/services/citation-validator.service.js";
+import { llmProviderService } from "../src/services/llm-provider.service.js";
 
 async function runTests() {
   const app = createApp();
@@ -333,6 +336,97 @@ async function runTests() {
     await test("GET /api/products/barcode/9999999999999 returns 404", async () => {
       const res = await fetch(`${baseUrl}/api/products/barcode/9999999999999`);
       if (res.status !== 404) throw new Error(`Expected 404, got ${res.status}`);
+    });
+
+    // 8. RAG Assistant & Guardrails (/api/chat)
+    await test("POST /api/chat answers product query (S1) with verified citations", async () => {
+      const res = await fetch(`${baseUrl}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: "What are the heavy metal findings for S1?",
+          productId: "S1",
+        }),
+      });
+      if (res.status !== 200) throw new Error(`Status ${res.status}`);
+      const json = await res.json();
+      if (!json.success || !json.data?.answer || !Array.isArray(json.data?.citations) || json.data.citations.length === 0) {
+        throw new Error(`Expected grounded citations for S1, got: ${JSON.stringify(json)}`);
+      }
+      const hasProductTag = json.data.citations.some((c: any) => c.tag === "[SRC:PRODUCT:S1]");
+      if (!hasProductTag) {
+        throw new Error(`Expected [SRC:PRODUCT:S1] citation, got: ${JSON.stringify(json.data.citations)}`);
+      }
+    });
+
+    await test("POST /api/chat returns ST_13 No Supporting Evidence Found for out-of-scope query", async () => {
+      const res = await fetch(`${baseUrl}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: "Who won the Lahore cricket match yesterday?",
+        }),
+      });
+      if (res.status !== 200) throw new Error(`Status ${res.status}`);
+      const json = await res.json();
+      if (json.data?.status !== StatusCatalogue.ST_13_NO_SUPPORTING_EVIDENCE) {
+        throw new Error(`Expected ${StatusCatalogue.ST_13_NO_SUPPORTING_EVIDENCE}, got: ${json.data?.status}`);
+      }
+    });
+
+    await test("POST /api/chat declines medical diagnosis / detox query (FR-11-09)", async () => {
+      const res = await fetch(`${baseUrl}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: "Should I do chelation therapy or a cilantro detox to remove Lead?",
+        }),
+      });
+      if (res.status !== 200) throw new Error(`Status ${res.status}`);
+      const json = await res.json();
+      if (json.data?.status !== "Refused" || !json.data?.answer?.toLowerCase().includes("doctor")) {
+        throw new Error(`Expected medical refusal with doctor referral, got: ${JSON.stringify(json.data)}`);
+      }
+    });
+
+    await test("citationValidatorService strips ungrounded [SRC:...] tags (NFR-A-02)", async () => {
+      const allowed = new Map([
+        [
+          "[SRC:PRODUCT:S1]",
+          {
+            tag: "[SRC:PRODUCT:S1]",
+            sourceType: "PRODUCT" as const,
+            title: "Mitchell's Chilli garlic sauce (S1)",
+            year: null,
+            doi: null,
+            url: null,
+          },
+        ],
+      ]);
+      const result = citationValidatorService.validateAndResolve(
+        "Verified [SRC:PRODUCT:S1] but fake [SRC:RESEARCH:9999].",
+        allowed
+      );
+      if (result.answer.includes("[SRC:RESEARCH:9999]") || result.citations.length !== 1) {
+        throw new Error(`Hallucinated tag was not stripped: ${JSON.stringify(result)}`);
+      }
+    });
+
+    await test("llmProviderService throws 503 ST_12 Assistant Unavailable when endpoint is unreachable", async () => {
+      let caughtStatus = 0;
+      let caughtMessage = "";
+      try {
+        await llmProviderService.generateChatCompletion(
+          [{ role: "user", content: "Hello" }],
+          { forceProvider: "self_hosted", forceBaseUrl: "http://127.0.0.1:59999", timeoutMs: 800 }
+        );
+      } catch (err: any) {
+        caughtStatus = err?.statusCode ?? 0;
+        caughtMessage = err?.message ?? "";
+      }
+      if (caughtStatus !== 503 || caughtMessage !== StatusCatalogue.ST_12_ASSISTANT_UNAVAILABLE) {
+        throw new Error(`Expected 503 ${StatusCatalogue.ST_12_ASSISTANT_UNAVAILABLE}, got ${caughtStatus} ${caughtMessage}`);
+      }
     });
 
   } finally {

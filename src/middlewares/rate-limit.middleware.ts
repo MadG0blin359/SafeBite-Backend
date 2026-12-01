@@ -28,3 +28,17 @@ export const authRateLimiter = rateLimit({
     message: "Too many authentication attempts. Please try again after 15 minutes.",
   },
 });
+
+/**
+ * Dedicated rate limiter for AI chat endpoint to protect Gemini embedding quota and CPU inference capacity.
+ */
+export const chatRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many assistant requests. Please try again after 15 minutes.",
+  },
+});
