@@ -1,0 +1,308 @@
+[
+  {
+    "brand": "5-Star",
+    "slug": "5-star",
+    "file": "5-star.png",
+    "sizeBytes": 95209
+  },
+  {
+    "brand": "Abbott",
+    "slug": "abbott",
+    "file": "abbott.png",
+    "sizeBytes": 8432
+  },
+  {
+    "brand": "Alkozay",
+    "slug": "alkozay",
+    "file": "alkozay.png",
+    "sizeBytes": 11859
+  },
+  {
+    "brand": "Bake Parlor",
+    "slug": "bake-parlor",
+    "file": "bake-parlor.png",
+    "sizeBytes": 47364
+  },
+  {
+    "brand": "Bengal",
+    "slug": "bengal",
+    "file": "bengal.png",
+    "sizeBytes": 14412
+  },
+  {
+    "brand": "Best Foods",
+    "slug": "best-foods",
+    "file": "best-foods.png",
+    "sizeBytes": 24287
+  },
+  {
+    "brand": "Brooke Bond",
+    "slug": "brooke-bond",
+    "file": "brooke-bond.png",
+    "sizeBytes": 23924
+  },
+  {
+    "brand": "Bunny",
+    "slug": "bunny",
+    "file": "bunny.png",
+    "sizeBytes": 26480
+  },
+  {
+    "brand": "Cadbury",
+    "slug": "cadbury",
+    "file": "cadbury.png",
+    "sizeBytes": 36468
+  },
+  {
+    "brand": "Candyland",
+    "slug": "candyland",
+    "file": "candyland.png",
+    "sizeBytes": 1820
+  },
+  {
+    "brand": "Cheetos",
+    "slug": "cheetos",
+    "file": "cheetos.png",
+    "sizeBytes": 53429
+  },
+  {
+    "brand": "Complan",
+    "slug": "complan",
+    "file": "complan.png",
+    "sizeBytes": 25966
+  },
+  {
+    "brand": "Engro Foods",
+    "slug": "engro-foods",
+    "file": "engro-foods.png",
+    "sizeBytes": 50294
+  },
+  {
+    "brand": "Good Milk",
+    "slug": "good-milk",
+    "file": "good-milk.png",
+    "sizeBytes": 13982
+  },
+  {
+    "brand": "GSK",
+    "slug": "gsk",
+    "file": "gsk.png",
+    "sizeBytes": 21289
+  },
+  {
+    "brand": "Haleeb",
+    "slug": "haleeb",
+    "file": "haleeb.png",
+    "sizeBytes": 17215
+  },
+  {
+    "brand": "Hashmi",
+    "slug": "hashmi",
+    "file": "hashmi.png",
+    "sizeBytes": 11373
+  },
+  {
+    "brand": "Indomie",
+    "slug": "indomie",
+    "file": "indomie.png",
+    "sizeBytes": 48716
+  },
+  {
+    "brand": "Kellogg's",
+    "slug": "kelloggs",
+    "file": "kelloggs.png",
+    "sizeBytes": 34478
+  },
+  {
+    "brand": "Knorr",
+    "slug": "knorr",
+    "file": "knorr.png",
+    "sizeBytes": 38163
+  },
+  {
+    "brand": "Kolson",
+    "slug": "kolson",
+    "file": "kolson.png",
+    "sizeBytes": 22751
+  },
+  {
+    "brand": "Kurkure",
+    "slug": "kurkure",
+    "file": "kurkure.png",
+    "sizeBytes": 80053
+  },
+  {
+    "brand": "Langnese",
+    "slug": "langnese",
+    "file": "langnese.png",
+    "sizeBytes": 14323
+  },
+  {
+    "brand": "Lays",
+    "slug": "lays",
+    "file": "lays.png",
+    "sizeBytes": 83779
+  },
+  {
+    "brand": "Lipton",
+    "slug": "lipton",
+    "file": "lipton.png",
+    "sizeBytes": 81584
+  },
+  {
+    "brand": "Maggi",
+    "slug": "maggi",
+    "file": "maggi.png",
+    "sizeBytes": 26843
+  },
+  {
+    "brand": "Mama",
+    "slug": "mama",
+    "file": "mama.png",
+    "sizeBytes": 28112
+  },
+  {
+    "brand": "Marhaba",
+    "slug": "marhaba",
+    "file": "marhaba.png",
+    "sizeBytes": 50301
+  },
+  {
+    "brand": "Meiji",
+    "slug": "meiji",
+    "file": "meiji.png",
+    "sizeBytes": 15031
+  },
+  {
+    "brand": "Mitchell's",
+    "slug": "mitchells",
+    "file": "mitchells.png",
+    "sizeBytes": 52648
+  },
+  {
+    "brand": "Morinaga",
+    "slug": "morinaga",
+    "file": "morinaga.png",
+    "sizeBytes": 15652
+  },
+  {
+    "brand": "National",
+    "slug": "national",
+    "file": "national.png",
+    "sizeBytes": 54686
+  },
+  {
+    "brand": "Nestle",
+    "slug": "nestle",
+    "file": "nestle.png",
+    "sizeBytes": 91427
+  },
+  {
+    "brand": "Nongshim",
+    "slug": "nongshim",
+    "file": "nongshim.png",
+    "sizeBytes": 17474
+  },
+  {
+    "brand": "Oye Hoye",
+    "slug": "oye-hoye",
+    "file": "oye-hoye.png",
+    "sizeBytes": 57075
+  },
+  {
+    "brand": "Pringles",
+    "slug": "pringles",
+    "file": "pringles.png",
+    "sizeBytes": 36782
+  },
+  {
+    "brand": "Qarshi",
+    "slug": "qarshi",
+    "file": "qarshi.png",
+    "sizeBytes": 9776
+  },
+  {
+    "brand": "Qudrat",
+    "slug": "qudrat",
+    "file": "qudrat.png",
+    "sizeBytes": 10722
+  },
+  {
+    "brand": "Rani",
+    "slug": "rani",
+    "file": "rani.png",
+    "sizeBytes": 26174
+  },
+  {
+    "brand": "Salman's",
+    "slug": "salmans",
+    "file": "salmans.png",
+    "sizeBytes": 57172
+  },
+  {
+    "brand": "Saucy",
+    "slug": "saucy",
+    "file": "saucy.png",
+    "sizeBytes": 9202
+  },
+  {
+    "brand": "Shaheen",
+    "slug": "shaheen",
+    "file": "shaheen.png",
+    "sizeBytes": 13591
+  },
+  {
+    "brand": "Shan Shoop",
+    "slug": "shan-shoop",
+    "file": "shan-shoop.png",
+    "sizeBytes": 65094
+  },
+  {
+    "brand": "Shangrilla",
+    "slug": "shangrilla",
+    "file": "shangrilla.png",
+    "sizeBytes": 7573
+  },
+  {
+    "brand": "Shezan",
+    "slug": "shezan",
+    "file": "shezan.png",
+    "sizeBytes": 3675
+  },
+  {
+    "brand": "Slice",
+    "slug": "slice",
+    "file": "slice.png",
+    "sizeBytes": 9173
+  },
+  {
+    "brand": "Super Crisp",
+    "slug": "super-crisp",
+    "file": "super-crisp.png",
+    "sizeBytes": 73476
+  },
+  {
+    "brand": "Tapal",
+    "slug": "tapal",
+    "file": "tapal.png",
+    "sizeBytes": 5699
+  },
+  {
+    "brand": "Tetley",
+    "slug": "tetley",
+    "file": "tetley.png",
+    "sizeBytes": 10428
+  },
+  {
+    "brand": "Tops",
+    "slug": "tops",
+    "file": "tops.png",
+    "sizeBytes": 10337
+  },
+  {
+    "brand": "Young's",
+    "slug": "youngs",
+    "file": "youngs.png",
+    "sizeBytes": 4329
+  }
+]

@@ -61,6 +61,10 @@
     {
       "name": "RAG Assistant",
       "description": "Evidence-grounded food safety chatbot backed by PostgreSQL, pgvector, and self-hosted Qwen2.5-3B"
+    },
+    {
+      "name": "Brands",
+      "description": "Commercial brand logo catalog and PNG image delivery from PostgreSQL"
     }
   ],
   "components": {
@@ -5820,6 +5824,89 @@
           },
           "503": {
             "description": "Assistant Unavailable (ST_12)"
+          }
+        }
+      }
+    },
+    "/api/brands": {
+      "get": {
+        "tags": [
+          "Brands"
+        ],
+        "summary": "List available brand logos",
+        "responses": {
+          "200": {
+            "description": "Brand logo metadata list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "brand": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "logoUrl": {
+                            "type": "string"
+                          },
+                          "mimeType": {
+                            "type": "string"
+                          },
+                          "sizeBytes": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{slug}/logo": {
+      "get": {
+        "tags": [
+          "Brands"
+        ],
+        "summary": "Fetch brand logo PNG image",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "nestle"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PNG brand logo image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Brand logo not found"
           }
         }
       }

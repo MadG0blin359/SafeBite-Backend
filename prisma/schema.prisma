@@ -129,6 +129,19 @@ model ProductBarcode {
   @@map("product_barcodes")
 }
 
+model BrandLogo {
+  id        String   @id @default(uuid())
+  brand     String   @unique
+  slug      String   @unique
+  mimeType  String   @default("image/png")
+  data      Bytes
+  sizeBytes Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("brand_logos")
+}
+
 // 3. Research Evidence & Heavy Metal Observations (FR-03, FR-10, 3.4.2, 3.4.4)
 enum ContaminantType {
   LEAD     // Pb

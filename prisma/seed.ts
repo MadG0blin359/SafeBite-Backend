@@ -430,6 +430,14 @@ async function main() {
   );
   console.log(`   ✅ Exposure-Reduction Guidance synced: ${EXPOSURE_REDUCTION_GUIDANCE_SEED.length} bands.`);
 
+  // 7. Sync Brand Logos & Link Product imageUrl (idempotent)
+  console.log("7. Syncing Brand Logos...");
+  const { seedBrandLogos } = await import("./seed-brand-logos.js");
+  const logoSummary = await seedBrandLogos(prisma);
+  console.log(
+    `   ✅ Brand Logos synced: ${logoSummary.logosSynced} logos stored, ${logoSummary.productsLinked} products linked.`
+  );
+
   console.log("🎉 SafeBite Database Seeding Completed Successfully!");
 }
 

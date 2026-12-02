@@ -338,6 +338,42 @@ async function runTests() {
       if (res.status !== 404) throw new Error(`Expected 404, got ${res.status}`);
     });
 
+    // 7b. Brand Logos Directory (PostgreSQL bytea + Product imageUrl linking)
+    await test("GET /api/brands returns 51 brand logos", async () => {
+      const res = await fetch(`${baseUrl}/api/brands`);
+      if (res.status !== 200) throw new Error(`Status ${res.status}`);
+      const json = await res.json();
+      if (!json.success || !Array.isArray(json.data) || json.data.length !== 51) {
+        throw new Error(`Expected 51 brand logos, got ${json.data?.length}`);
+      }
+    });
+
+    await test("GET /api/brands/nestle/logo serves valid PNG image with cross-origin headers", async () => {
+      const res = await fetch(`${baseUrl}/api/brands/nestle/logo`);
+      if (res.status !== 200) throw new Error(`Status ${res.status}`);
+      const ctype = res.headers.get("content-type") || "";
+      const corp = res.headers.get("cross-origin-resource-policy") || "";
+      const buf = Buffer.from(await res.arrayBuffer());
+      const isPng = buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+      if (!ctype.includes("image/png") || corp !== "cross-origin" || !isPng) {
+        throw new Error(`Invalid PNG response: ctype=${ctype}, corp=${corp}, isPng=${isPng}`);
+      }
+    });
+
+    await test("GET /api/products/S1 exposes Mitchell's brand logo imageUrl", async () => {
+      const res = await fetch(`${baseUrl}/api/products/S1`);
+      if (res.status !== 200) throw new Error(`Status ${res.status}`);
+      const json = await res.json();
+      if (json.data?.imageUrl !== "/api/brands/mitchells/logo") {
+        throw new Error(`Expected /api/brands/mitchells/logo, got ${json.data?.imageUrl}`);
+      }
+    });
+
+    await test("GET /api/brands/non-existent-brand/logo returns 404", async () => {
+      const res = await fetch(`${baseUrl}/api/brands/non-existent-brand/logo`);
+      if (res.status !== 404) throw new Error(`Expected 404, got ${res.status}`);
+    });
+
     // 8. RAG Assistant & Guardrails (/api/chat)
     await test("POST /api/chat answers product query (S1) with verified citations", async () => {
       const res = await fetch(`${baseUrl}/api/chat`, {

@@ -9,6 +9,7 @@ import categoriesRoutes from "./categories.routes.js";
 import safetyRoutes from "./safety.routes.js";
 import alternativesRoutes from "./alternatives.routes.js";
 import chatRoutes from "./chat.routes.js";
+import brandsRoutes from "./brands.routes.js";
 
 const router = Router();
 
@@ -25,5 +26,6 @@ router.use("/api/categories", categoriesRoutes);
 router.use("/api/safety", safetyRoutes);
 router.use("/api/alternatives", alternativesRoutes);
 router.use("/api/chat", chatRoutes);
+router.use("/api/brands", brandsRoutes);
 
 export default router;
