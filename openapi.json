@@ -5759,7 +5759,15 @@
                         },
                         "degraded": {
                           "type": "boolean",
-                          "description": "Present and true when the model call failed or exceeded LLM_TIMEOUT_MS and the grounded context summary was returned instead"
+                          "description": "Present and true when every model provider failed or exceeded CHAT_DEADLINE_MS and the grounded context summary was returned instead"
+                        },
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "modal",
+                            "self_hosted"
+                          ],
+                          "description": "Which model host produced the answer: 'modal' (GPU, primary) or 'self_hosted' (Oracle CPU, fallback). Absent when the grounded summary or mock mode answered."
                         },
                         "citations": {
                           "type": "array",

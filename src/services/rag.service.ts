@@ -11,9 +11,11 @@ import {
 import { logger } from "../utils/logger.js";
 import { productsService } from "./products.service.js";
 import { formatPgVector, geminiEmbeddingService } from "./gemini-embedding.service.js";
+import { env } from "../config/env.js";
 import {
   ChatMessage,
   generateMockCompletion,
+  LlmProviderName,
   llmProviderService,
 } from "./llm-provider.service.js";
 import {
@@ -72,6 +74,8 @@ export interface ChatResponsePayload {
   citations: ResolvedCitation[];
   /** True when the deterministic grounded summary replaced a failed/timed-out model call. */
   degraded?: boolean;
+  /** Which model host answered. Absent when the grounded summary (or mock mode) answered. */
+  provider?: LlmProviderName;
 }
 
 function fmtNum(val: unknown, digits = 4): string {
@@ -503,6 +507,7 @@ async function retrieveVectorContext(query: string): Promise<VectorHit[]> {
 
 export const ragService = {
   async chat(input: ChatRequestInput, userId?: string): Promise<ChatResponsePayload> {
+    const pipelineStartedAt = Date.now();
     const message = input.message.trim();
     const userHealthTags = await resolveConsentedHealthTags(userId);
 
@@ -585,12 +590,21 @@ export const ragService = {
     ];
 
     let rawAnswer: string;
+    let providerName: LlmProviderName | undefined;
     let degraded = false;
     try {
-      rawAnswer = await llmProviderService.generateChatCompletion(messages, {
+      // One deadline for the whole request: retrieval time is inside the budget, so a slow
+      // vector query cannot stack on top of two provider timeouts.
+      const result = await llmProviderService.generateChatCompletion(messages, {
         temperature: 0.1,
         maxTokens: 260,
+        deadlineAt: pipelineStartedAt + env.CHAT_DEADLINE_MS,
+        ragMs: Date.now() - pipelineStartedAt,
       });
+      rawAnswer = result.content;
+      if (result.provider !== "mock") {
+        providerName = result.provider;
+      }
     } catch (error) {
       // Degrade to the deterministic context summary (with its [SRC:...] citations) instead of
       // returning 503: the retrieved evidence is already grounded and citable without the model.
@@ -612,6 +626,7 @@ export const ragService = {
       answer: validated.answer,
       citations: validated.citations,
       ...(degraded ? { degraded: true } : {}),
+      ...(providerName ? { provider: providerName } : {}),
     };
   },
 };

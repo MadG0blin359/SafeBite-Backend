@@ -97,6 +97,33 @@ const envSchema = z.object({
     .refine((val) => Number.isInteger(val) && val >= 500 && val <= 120000, {
       message: "LLM_TIMEOUT_MS must be an integer between 500 and 120000",
     }),
+
+  // Optional GPU provider (Modal llama.cpp on T4/L4). Presence of the URL enables it.
+  MODAL_LLM_BASE_URL: z.string().trim().url().optional(),
+  MODAL_PROXY_TOKEN_ID: z.string().trim().optional(),
+  MODAL_PROXY_TOKEN_SECRET: z.string().trim().optional(),
+  MODAL_LLM_TIMEOUT_MS: z
+    .string()
+    .default("30000")
+    .transform((val) => parseInt(val, 10))
+    .refine((val) => Number.isInteger(val) && val >= 1000 && val <= 60000, {
+      message: "MODAL_LLM_TIMEOUT_MS must be an integer between 1000 and 60000",
+    }),
+  MODAL_BREAKER_COOLDOWN_MS: z
+    .string()
+    .default("60000")
+    .transform((val) => parseInt(val, 10))
+    .refine((val) => Number.isInteger(val) && val >= 0 && val <= 600000, {
+      message: "MODAL_BREAKER_COOLDOWN_MS must be an integer between 0 and 600000",
+    }),
+  // Whole-request budget for the provider chain, so two timeouts cannot stack into a 150 s wait.
+  CHAT_DEADLINE_MS: z
+    .string()
+    .default("45000")
+    .transform((val) => parseInt(val, 10))
+    .refine((val) => Number.isInteger(val) && val >= 1000 && val <= 180000, {
+      message: "CHAT_DEADLINE_MS must be an integer between 1000 and 180000",
+    }),
   OPENAI_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
 })
