@@ -149,3 +149,6 @@ ml/artifacts/
 outputs/
 huggingface_cache/
 .ipynb_checkpoints/
+
+# Agent skills
+.agents/
